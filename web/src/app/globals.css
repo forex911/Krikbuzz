@@ -50,9 +50,30 @@
   font-variant-numeric: tabular-nums;
 }
 
-*:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+@layer base {
+  main:focus,
+  main:focus-visible,
+  [role='tabpanel']:focus,
+  [role='tabpanel']:focus-visible,
+  [role='dialog']:focus,
+  [role='dialog']:focus-visible,
+  [data-scroll-pane]:focus,
+  [data-scroll-pane]:focus-visible {
+    outline: none;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [role='button']:focus-visible,
+  [role='tab']:focus-visible,
+  [tabindex]:not([tabindex='-1']):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

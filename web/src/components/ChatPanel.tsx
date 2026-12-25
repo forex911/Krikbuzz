@@ -198,7 +198,8 @@ export function ChatPanel({
             ref={listRef}
             onScroll={handleListScroll}
             data-testid="chat-message-list"
-            className="h-[240px] space-y-2 overflow-y-auto pt-1 pr-1 lg:h-auto lg:min-h-0 lg:flex-1"
+            data-scroll-pane="true"
+            className="h-[240px] space-y-2 overflow-y-auto pt-1 pr-1 outline-none lg:h-auto lg:min-h-0 lg:flex-1"
           >
             {messages.map((msg) => {
               const isMine = user !== null && msg.name === user.name;

@@ -1,4 +1,8 @@
-import { getBallChipInfo, type BallChipKind } from '@/lib/format';
+import {
+  formatFeedChipLabel,
+  getBallChipInfo,
+  type BallChipKind,
+} from '@/lib/format';
 import type { BallMessage } from '@/lib/types';
 
 interface BallChipProps {
@@ -50,10 +54,9 @@ export function BallChip({
   return (
     <span
       aria-label={info.ariaLabel}
-      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold tracking-wide uppercase ${KIND_CLASSES[info.kind]} ${animClass}`}
+      className={`tabular-score inline-flex h-7 shrink-0 items-center rounded-lg border px-2.5 text-xs font-bold tracking-wide uppercase ${KIND_CLASSES[info.kind]} ${animClass}`}
     >
-      <span className="tabular-score">{info.shortLabel}</span>
-      <span>{info.badgeText}</span>
+      {formatFeedChipLabel(ball)}
     </span>
   );
 }

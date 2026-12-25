@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatCricketBallNotation,
+  formatFeedChipLabel,
   formatFeedCommentary,
   getBallChipInfo,
   getThisOverBalls,
@@ -91,17 +92,48 @@ describe('cricket formatting, ball chips, and sample data contracts', () => {
     );
   });
 
-  it('strips redundant Bowler to Batter prefix in feed commentary while handling null commentary', () => {
-    const withPrefix = makeBall({
+  it('formats non-redundant feed chip labels (1 RUN, not 1 1 RUN)', () => {
+    expect(formatFeedChipLabel(makeBall({ runs: 0 }))).toBe('DOT');
+    expect(formatFeedChipLabel(makeBall({ runs: 1 }))).toBe('1 RUN');
+    expect(formatFeedChipLabel(makeBall({ runs: 2 }))).toBe('2 RUNS');
+    expect(formatFeedChipLabel(makeBall({ runs: 4 }))).toBe('FOUR');
+    expect(formatFeedChipLabel(makeBall({ runs: 6 }))).toBe('SIX');
+    expect(formatFeedChipLabel(makeBall({ wicket: true }))).toBe('WICKET');
+    expect(
+      formatFeedChipLabel(makeBall({ runs: 1, extras: 1, extraType: 'wide' })),
+    ).toBe('WIDE');
+    expect(
+      formatFeedChipLabel(makeBall({ runs: 2, extras: 2, extraType: 'wide' })),
+    ).toBe('WIDE +1');
+    expect(
+      formatFeedChipLabel(
+        makeBall({ runs: 5, extras: 1, extraType: 'noball' }),
+      ),
+    ).toBe('NO BALL +4');
+  });
+
+  it('strips redundant prefix and trailing score in feed commentary while handling null commentary', () => {
+    const withPrefixAndScore = makeBall({
       over: 7,
       ball: 5,
       bowler: 'P. Cummins',
       batter: 'S. Yadav',
+      score: { runs: 68, wickets: 2, overs: '6.5', runRate: 9.95 },
       commentary:
         '6.5 P. Cummins to S. Yadav: Dot ball, tight line from the bowler. (68/2, 6.5 ov)',
     });
-    expect(formatFeedCommentary(withPrefix)).toBe(
-      'Dot ball, tight line from the bowler. (68/2, 6.5 ov)',
+    expect(formatFeedCommentary(withPrefixAndScore)).toBe(
+      'Dot ball, tight line from the bowler.',
+    );
+
+    const trailingScoreOnly = makeBall({
+      over: 18,
+      ball: 5,
+      score: { runs: 153, wickets: 7, overs: '17.5', runRate: 8.58 },
+      commentary: 'FOUR! Timed into the gap to the boundary! (153/7, 17.5 ov)',
+    });
+    expect(formatFeedCommentary(trailingScoreOnly)).toBe(
+      'FOUR! Timed into the gap to the boundary!',
     );
 
     const freeformLlm = makeBall({

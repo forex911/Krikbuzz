@@ -227,6 +227,28 @@ export function getPredictionLifecycleStatus(
   return 'scored';
 }
 
+export interface ScopedPredictNotice {
+  text: string;
+  forOver?: OpenOver;
+}
+
+export function isSameOpenOver(a: OpenOver, b: OpenOver): boolean {
+  return a.innings === b.innings && a.overNo === b.overNo;
+}
+
+export function resolvePredictNoticeText(
+  notice: ScopedPredictNotice | null,
+  openOver: OpenOver,
+): string | null {
+  if (!notice) {
+    return null;
+  }
+  if (!notice.forOver || isSameOpenOver(notice.forOver, openOver)) {
+    return notice.text;
+  }
+  return null;
+}
+
 export function findHighlightableLeaderboardName(
   entries: readonly LeaderboardEntry[],
   currentUserName: string | null | undefined,

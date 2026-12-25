@@ -86,6 +86,21 @@ export function getBallChipInfo(ball: BallMessage): BallChipInfo {
   };
 }
 
+export function formatFeedChipLabel(ball: BallMessage): string {
+  if (ball.wicket) {
+    return 'WICKET';
+  }
+  if (ball.extraType === 'wide') {
+    const extraRuns = ball.runs - 1;
+    return extraRuns > 0 ? `WIDE +${extraRuns}` : 'WIDE';
+  }
+  if (ball.extraType === 'noball') {
+    const batRuns = ball.runs - ball.extras;
+    return batRuns > 0 ? `NO BALL +${batRuns}` : 'NO BALL';
+  }
+  return getBallChipInfo(ball).badgeText;
+}
+
 export function getThisOverBalls(
   ballsNewestFirst: readonly BallMessage[],
   innings: number,
@@ -97,17 +112,22 @@ export function getThisOverBalls(
     .sort((a, b) => a.seq - b.seq);
 }
 
+const TRAILING_SCORE_SUFFIX_RE =
+  /\s*\(\s*\d+\/\d+\s*,\s*\d+(?:\.\d+)?\s*(?:ov)?\.?\s*\)\.?$/i;
+
 export function formatFeedCommentary(ball: BallMessage): string {
   if (!ball.commentary) {
     return 'Commentary pending for this delivery.';
   }
+  let text = ball.commentary.trim();
   const notation = formatCricketBallNotation(ball.over, ball.ball);
   const redundantPrefix = `${notation} ${ball.bowler} to ${ball.batter}:`;
-  if (ball.commentary.startsWith(redundantPrefix)) {
-    const trimmed = ball.commentary.slice(redundantPrefix.length).trim();
-    if (trimmed.length > 0) {
-      return trimmed;
+  if (text.startsWith(redundantPrefix)) {
+    const afterPrefix = text.slice(redundantPrefix.length).trim();
+    if (afterPrefix.length > 0) {
+      text = afterPrefix;
     }
   }
-  return ball.commentary;
+  const withoutScore = text.replace(TRAILING_SCORE_SUFFIX_RE, '').trim();
+  return withoutScore.length > 0 ? withoutScore : text;
 }

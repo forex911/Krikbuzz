@@ -11,10 +11,12 @@ vi.mock('next/font/google', () => ({
 
 import { metadata } from '@/app/layout';
 import { AskPanel } from '@/components/AskPanel';
+import { BallChip } from '@/components/BallChip';
 import { BallFeed } from '@/components/BallFeed';
 import { ChatPanel } from '@/components/ChatPanel';
 import { PredictPanel } from '@/components/PredictPanel';
 import { Scoreboard } from '@/components/Scoreboard';
+import { resolvePredictNoticeText } from '@/lib/ballStore';
 
 function hexToLinearRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -255,5 +257,117 @@ describe('UI state coverage and Ask refusal card visibility', () => {
       }),
     );
     expect(headerHtml).toContain('<h1');
+  });
+
+  it('places Leaderboard above Your Recent Picks, eliminates duplicate chip numbers, scopes locked over notices, and keeps focus styling clean', () => {
+    const sampleBall = {
+      type: 'ball' as const,
+      seq: 1,
+      innings: 7,
+      over: 2,
+      ball: 5,
+      batter: 'V. Kohli',
+      bowler: 'P. Cummins',
+      runs: 1,
+      extras: 0,
+      extraType: null,
+      wicket: false,
+      commentary: '1.5 P. Cummins to V. Kohli: 1 run, rotated the strike cleanly. (15/1, 1.5 ov)',
+      createdAt: '2026-12-25T13:00:00.000Z',
+      score: { runs: 15, wickets: 1, overs: '1.5', runRate: 8.18 },
+    };
+
+    const feedChipHtml = renderToStaticMarkup(
+      createElement(BallChip, { ball: sampleBall, size: 'feed' }),
+    );
+    expect(feedChipHtml).toContain('>1 RUN<');
+    expect(feedChipHtml).not.toContain('1 1 RUN');
+
+    const compactChipHtml = renderToStaticMarkup(
+      createElement(BallChip, { ball: sampleBall, size: 'compact' }),
+    );
+    expect(compactChipHtml).toContain('>1<');
+
+    const feedHtml = renderToStaticMarkup(
+      createElement(BallFeed, {
+        balls: [sampleBall],
+        totalInMemory: 1,
+        isLoading: false,
+        errorMessage: null,
+        connectionStatus: 'live',
+        pendingNewCount: 0,
+        onJumpToLatest: () => {},
+        onRetry: () => {},
+        liveAnnouncement: '',
+      }),
+    );
+    expect(feedHtml).toContain('15/1 (1.5)');
+    expect(feedHtml).not.toContain('(15/1, 1.5 ov)');
+
+    const predictHtml = renderToStaticMarkup(
+      createElement(PredictPanel, {
+        openOver: { innings: 7, overNo: 3 },
+        ballsNewestFirst: [sampleBall],
+        connectionStatus: 'live',
+        user: {
+          id: 1,
+          email: 'fan@example.com',
+          name: 'Tester',
+          role: 'fan',
+          createdAt: '2026-12-25T13:00:00.000Z',
+        },
+        selectedBucket: '0-5',
+        onSelectBucket: () => {},
+        userPredictions: [
+          {
+            innings: 7,
+            over: 2,
+            bucket: '0-5',
+            submittedAt: '2026-12-25T13:00:00.000Z',
+          },
+        ],
+        isSubmitting: false,
+        noticeMessage: null,
+        errorMessage: null,
+        onSubmitPrediction: () => {},
+        onOpenAuth: () => {},
+        onLogout: () => {},
+        leaderboard: [{ name: 'Tester', points: 10 }],
+        leaderboardLoading: false,
+        leaderboardError: null,
+        onRetryLeaderboard: () => {},
+      }),
+    );
+    const leaderboardPos = predictHtml.indexOf('Leaderboard');
+    const recentPicksPos = predictHtml.indexOf('Your Recent Picks');
+    expect(leaderboardPos).toBeGreaterThan(-1);
+    expect(recentPicksPos).toBeGreaterThan(leaderboardPos);
+
+    const scopedNotice = {
+      text: 'Locked 0-5 runs for Over 2 (Innings 7).',
+      forOver: { innings: 7, overNo: 2 },
+    };
+    expect(
+      resolvePredictNoticeText(scopedNotice, { innings: 7, overNo: 2 }),
+    ).toBe('Locked 0-5 runs for Over 2 (Innings 7).');
+    expect(
+      resolvePredictNoticeText(scopedNotice, { innings: 7, overNo: 3 }),
+    ).toBeNull();
+    expect(
+      resolvePredictNoticeText(scopedNotice, { innings: 8, overNo: 1 }),
+    ).toBeNull();
+    expect(
+      resolvePredictNoticeText(
+        { text: 'Signed in as Tester.' },
+        { innings: 7, overNo: 3 },
+      ),
+    ).toBe('Signed in as Tester.');
+
+    const cssPath = path.resolve(process.cwd(), 'src/app/globals.css');
+    const css = fs.readFileSync(cssPath, 'utf8');
+    expect(css).toContain('@layer base');
+    expect(css).toContain('outline: 2px solid var(--primary);');
+    expect(css).toContain("[data-scroll-pane]:focus-visible");
+    expect(css).not.toMatch(/^\*:focus-visible/m);
   });
 });

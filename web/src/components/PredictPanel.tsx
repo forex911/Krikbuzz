@@ -137,22 +137,22 @@ export function PredictPanel({
 
         {(connectionStatus === 'offline' ||
           connectionStatus === 'reconnecting') && (
-          <p
-            role="status"
-            className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
-          >
-            {connectionStatus === 'offline' ? (
-              <AlertCircleIcon className="h-4 w-4 shrink-0" />
-            ) : (
-              <RefreshIcon className="h-4 w-4 shrink-0" />
-            )}
-            <span>
-              {connectionStatus === 'offline'
-                ? 'Browser offline — predictions resume once connected.'
-                : 'Reconnecting to live stream — over updates will sync shortly.'}
-            </span>
-          </p>
-        )}
+            <p
+              role="status"
+              className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
+            >
+              {connectionStatus === 'offline' ? (
+                <AlertCircleIcon className="h-4 w-4 shrink-0" />
+              ) : (
+                <RefreshIcon className="h-4 w-4 shrink-0" />
+              )}
+              <span>
+                {connectionStatus === 'offline'
+                  ? 'Browser offline — predictions resume once connected.'
+                  : 'Reconnecting to live stream — over updates will sync shortly.'}
+              </span>
+            </p>
+          )}
 
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -219,11 +219,10 @@ export function PredictPanel({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onSelectBucket(bucket)}
-                      className={`min-h-[44px] rounded-[12px] border px-2 py-2.5 text-center text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                        active
-                          ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
-                          : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]'
-                      }`}
+                      className={`min-h-[44px] rounded-[12px] border px-2 py-2.5 text-center text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${active
+                        ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                        : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]'
+                        }`}
                     >
                       {bucket} runs
                     </button>
@@ -250,43 +249,9 @@ export function PredictPanel({
         <p className="mt-3 text-xs text-[var(--text-secondary)]">
           10 pts exact bucket · 3 pts neighbouring bucket.
         </p>
-
-        {recentSubmissions.length > 0 && (
-          <div className="mt-4 border-t border-[var(--border-default)] pt-3">
-            <p className="text-xs font-bold tracking-wide text-[var(--text-secondary)] uppercase">
-              Your Recent Picks
-            </p>
-            <ul className="mt-2 space-y-2">
-              {recentSubmissions.map((item) => {
-                const lifecycle = getPredictionLifecycleStatus(
-                  item,
-                  openOver,
-                  ballsNewestFirst,
-                );
-                const badge = LIFECYCLE_BADGE[lifecycle];
-                return (
-                  <li
-                    key={`${item.innings}:${item.over}`}
-                    className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-sm"
-                  >
-                    <span className="font-medium text-[var(--text-primary)]">
-                      Inn {item.innings} · Over {item.over}
-                      {item.bucket ? ` (${item.bucket})` : ''}
-                    </span>
-                    <span
-                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
-                    >
-                      {badge.label}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
       </section>
 
-      {/* Live Leaderboard Section (Public) */}
+      {/* Live Leaderboard Section (Public — rendered before Recent Picks so rankings stay immediately visible) */}
       <section
         aria-label="Match leaderboard"
         className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
@@ -342,9 +307,8 @@ export function PredictPanel({
               return (
                 <li
                   key={`${idx}-${entry.name}`}
-                  className={`flex items-center justify-between px-2 py-3 text-[15px] ${
-                    isMe ? 'rounded-[12px] bg-[var(--primary-soft)]' : ''
-                  }`}
+                  className={`flex items-center justify-between px-2 py-3 text-[15px] ${isMe ? 'rounded-[12px] bg-[var(--primary-soft)]' : ''
+                    }`}
                 >
                   <span className="flex min-w-0 items-center gap-2 font-semibold text-[var(--text-primary)]">
                     <span className="tabular-score w-6 shrink-0 text-xs font-bold text-[var(--text-secondary)]">
@@ -366,6 +330,43 @@ export function PredictPanel({
           </ol>
         )}
       </section>
+
+      {recentSubmissions.length > 0 && (
+        <section
+          aria-label="Your recent picks"
+          className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
+        >
+          <p className="text-xs font-bold tracking-wider text-[var(--text-secondary)] uppercase">
+            Your Recent Picks
+          </p>
+          <ul className="mt-3 space-y-2">
+            {recentSubmissions.map((item) => {
+              const lifecycle = getPredictionLifecycleStatus(
+                item,
+                openOver,
+                ballsNewestFirst,
+              );
+              const badge = LIFECYCLE_BADGE[lifecycle];
+              return (
+                <li
+                  key={`${item.innings}:${item.over}`}
+                  className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-sm"
+                >
+                  <span className="font-medium text-[var(--text-primary)]">
+                    Inn {item.innings} · Over {item.over}
+                    {item.bucket ? ` (${item.bucket})` : ''}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
+                  >
+                    {badge.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

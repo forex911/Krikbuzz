@@ -24,9 +24,12 @@ import {
   attachCommentaryToMap,
   buildLiveAnnouncement,
   computeInitialSince,
+  isSameOpenOver,
   mergeBallIntoMap,
+  resolvePredictNoticeText,
   toBallsNewestFirst,
   type OpenOverState,
+  type ScopedPredictNotice,
 } from '@/lib/ballStore';
 import {
   ASK_MAX_CHARS,
@@ -117,7 +120,8 @@ export function MatchCentre() {
   );
   const [selectedBucket, setSelectedBucket] = useState<PredictionBucket>('6-10');
   const [isSubmittingPrediction, setIsSubmittingPrediction] = useState(false);
-  const [predictNotice, setPredictNotice] = useState<string | null>(null);
+  const [predictNotice, setPredictNotice] =
+    useState<ScopedPredictNotice | null>(null);
   const [predictError, setPredictError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authReasonMessage, setAuthReasonMessage] = useState<string | null>(
@@ -153,13 +157,21 @@ export function MatchCentre() {
     try {
       const updated = await fetchDemoMatch();
       setMatch(updated);
+      const prevOpen = openOverStateRef.current;
       const nextOpen = advanceOpenOverFromMatch(
-        openOverStateRef.current,
+        prevOpen,
         updated.lastSeq,
         updated.openOver,
       );
       openOverStateRef.current = nextOpen;
       setOpenOverState(nextOpen);
+      if (!prevOpen || !isSameOpenOver(prevOpen.openOver, nextOpen.openOver)) {
+        setPredictNotice((prev) =>
+          prev?.forOver && !isSameOpenOver(prev.forOver, nextOpen.openOver)
+            ? null
+            : prev,
+        );
+      }
     } catch {
       // Silent background refresh failure; live balls keep flowing.
     }
@@ -275,13 +287,24 @@ export function MatchCentre() {
         if (!active) return;
 
         setMatch(initialMatch);
+        const prevOpen = openOverStateRef.current;
         const initialOpen = advanceOpenOverFromMatch(
-          openOverStateRef.current,
+          prevOpen,
           initialMatch.lastSeq,
           initialMatch.openOver,
         );
         openOverStateRef.current = initialOpen;
         setOpenOverState(initialOpen);
+        if (
+          !prevOpen ||
+          !isSameOpenOver(prevOpen.openOver, initialOpen.openOver)
+        ) {
+          setPredictNotice((prev) =>
+            prev?.forOver && !isSameOpenOver(prev.forOver, initialOpen.openOver)
+              ? null
+              : prev,
+          );
+        }
         const startSince = computeInitialSince(initialMatch.lastSeq);
         highestSeqRef.current = startSince;
         seenSeqsRef.current.clear();
@@ -325,11 +348,18 @@ export function MatchCentre() {
                 const nextOpen = advanceOpenOverFromBall(currentOpen, message);
                 if (
                   nextOpen.seq !== currentOpen.seq ||
-                  nextOpen.openOver.innings !== currentOpen.openOver.innings ||
-                  nextOpen.openOver.overNo !== currentOpen.openOver.overNo
+                  !isSameOpenOver(nextOpen.openOver, currentOpen.openOver)
                 ) {
                   openOverStateRef.current = nextOpen;
                   setOpenOverState(nextOpen);
+                  if (!isSameOpenOver(currentOpen.openOver, nextOpen.openOver)) {
+                    setPredictNotice((prev) =>
+                      prev?.forOver &&
+                      !isSameOpenOver(prev.forOver, nextOpen.openOver)
+                        ? null
+                        : prev,
+                    );
+                  }
                 }
               }
 
@@ -442,8 +472,16 @@ export function MatchCentre() {
     return allBallsNewestFirst.filter((b) => b.seq <= frozenCutoffSeq);
   }, [allBallsNewestFirst, frozenCutoffSeq]);
 
-  const currentOpenOver = openOverState?.openOver ??
-    match?.openOver ?? { innings: 1, overNo: 1 };
+  const currentOpenOver = useMemo(
+    () =>
+      openOverState?.openOver ?? match?.openOver ?? { innings: 1, overNo: 1 },
+    [openOverState, match],
+  );
+
+  const activePredictNotice = useMemo(
+    () => resolvePredictNoticeText(predictNotice, currentOpenOver),
+    [predictNotice, currentOpenOver],
+  );
 
   const executePredictionSubmit = useCallback(
     async (
@@ -469,9 +507,10 @@ export function MatchCentre() {
           submittedAt: prediction.createdAt,
         });
         setUserPredictions(nextList);
-        setPredictNotice(
-          `Locked ${prediction.bucket} runs for Over ${prediction.over} (Innings ${prediction.innings}).`,
-        );
+        setPredictNotice({
+          text: `Locked ${prediction.bucket} runs for Over ${prediction.over} (Innings ${prediction.innings}).`,
+          forOver: { innings: prediction.innings, overNo: prediction.over },
+        });
       } catch (err) {
         if (err instanceof ApiError) {
           if (err.status === 401) {
@@ -493,9 +532,10 @@ export function MatchCentre() {
               submittedAt: new Date().toISOString(),
             });
             setUserPredictions(nextList);
-            setPredictNotice(
-              `Prediction for Over ${over} was already submitted on this account.`,
-            );
+            setPredictNotice({
+              text: `Prediction for Over ${over} was already submitted on this account.`,
+              forOver: { innings, overNo: over },
+            });
             return;
           }
           if (
@@ -729,7 +769,7 @@ export function MatchCentre() {
     pendingAuthActionRef.current = null;
 
     if (!pending) {
-      setPredictNotice(`Signed in as ${auth.user.name}.`);
+      setPredictNotice({ text: `Signed in as ${auth.user.name}.` });
       setChatNotice(
         chatDraft.trim().length > 0
           ? `Signed in as ${auth.user.name}. Your draft is ready to send.`
@@ -751,9 +791,10 @@ export function MatchCentre() {
         pending.innings !== liveOpen.innings ||
         pending.over !== liveOpen.overNo
       ) {
-        setPredictNotice(
-          `Over ${pending.over} (Inn ${pending.innings}) locked while you signed in. Selected Over ${liveOpen.overNo} with your ${pending.bucket} runs pick ready.`,
-        );
+        setPredictNotice({
+          text: `Over ${pending.over} (Inn ${pending.innings}) locked while you signed in. Selected Over ${liveOpen.overNo} with your ${pending.bucket} runs pick ready.`,
+          forOver: liveOpen,
+        });
         return;
       }
 
@@ -761,9 +802,10 @@ export function MatchCentre() {
         (p) => p.innings === pending.innings && p.over === pending.over,
       );
       if (alreadyRecorded) {
-        setPredictNotice(
-          `Signed in as ${auth.user.name}. Your prediction for Over ${pending.over} is already submitted.`,
-        );
+        setPredictNotice({
+          text: `Signed in as ${auth.user.name}. Your prediction for Over ${pending.over} is already submitted.`,
+          forOver: { innings: pending.innings, overNo: pending.over },
+        });
         return;
       }
 
@@ -800,7 +842,7 @@ export function MatchCentre() {
     setPredictError(null);
     setChatError(null);
     setAskError(null);
-    setPredictNotice('Signed out. Watching remains public.');
+    setPredictNotice({ text: 'Signed out. Watching remains public.' });
     setChatNotice('Signed out. Chat stays readable.');
     setAskNotice('Signed out.');
   };
@@ -914,9 +956,10 @@ export function MatchCentre() {
         <div
           ref={feedPaneRef}
           id="mobile-panel-feed"
+          data-scroll-pane="true"
           role="tabpanel"
           aria-labelledby="mobile-tab-feed"
-          className={`${mobileTab === 'feed' ? 'block' : 'hidden'} lg:col-span-7 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2`}
+          className={`${mobileTab === 'feed' ? 'block' : 'hidden'} outline-none lg:col-span-7 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2`}
         >
           <BallFeed
             balls={visibleFeedBalls}
@@ -951,7 +994,7 @@ export function MatchCentre() {
                 }}
                 userPredictions={userPredictions}
                 isSubmitting={isSubmittingPrediction}
-                noticeMessage={predictNotice}
+                noticeMessage={activePredictNotice}
                 errorMessage={predictError}
                 onSubmitPrediction={handleSubmitPredictionClick}
                 onOpenAuth={handleOpenAuth}
@@ -1051,12 +1094,13 @@ export function MatchCentre() {
 
             <div
               id={`side-panel-${sideTab}`}
+              data-scroll-pane="true"
               role="tabpanel"
               aria-labelledby={`side-tab-${sideTab}`}
               className={
                 sideTab === 'chat'
-                  ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
-                  : 'min-h-0 flex-1 overflow-y-auto pr-1'
+                  ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
+                  : 'min-h-0 flex-1 overflow-y-auto pr-1 outline-none'
               }
             >
               {sideTab === 'predict' && (
@@ -1072,7 +1116,7 @@ export function MatchCentre() {
                   }}
                   userPredictions={userPredictions}
                   isSubmitting={isSubmittingPrediction}
-                  noticeMessage={predictNotice}
+                  noticeMessage={activePredictNotice}
                   errorMessage={predictError}
                   onSubmitPrediction={handleSubmitPredictionClick}
                   onOpenAuth={handleOpenAuth}
