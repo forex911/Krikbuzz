@@ -67,11 +67,11 @@ type SideTab = 'predict' | 'chat' | 'ask';
 
 type PendingAuthAction =
   | {
-      kind: 'predict';
-      innings: number;
-      over: number;
-      bucket: PredictionBucket;
-    }
+    kind: 'predict';
+    innings: number;
+    over: number;
+    bucket: PredictionBucket;
+  }
   | { kind: 'chat'; text: string }
   | { kind: 'ask'; question: string };
 
@@ -355,7 +355,7 @@ export function MatchCentre() {
                   if (!isSameOpenOver(currentOpen.openOver, nextOpen.openOver)) {
                     setPredictNotice((prev) =>
                       prev?.forOver &&
-                      !isSameOpenOver(prev.forOver, nextOpen.openOver)
+                        !isSameOpenOver(prev.forOver, nextOpen.openOver)
                         ? null
                         : prev,
                     );
@@ -932,11 +932,10 @@ export function MatchCentre() {
                         'mobile-tab',
                       )
                     }
-                    className={`min-h-[44px] border-b-2 px-2 py-2 text-center text-sm font-semibold transition ${
-                      selected
-                        ? 'border-[var(--primary)] text-[var(--primary)]'
-                        : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
+                    className={`min-h-[44px] border-b-2 px-2 py-2 text-center text-sm font-semibold transition ${selected
+                      ? 'border-[var(--primary)] text-[var(--primary)]'
+                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -1080,11 +1079,10 @@ export function MatchCentre() {
                         'side-tab',
                       )
                     }
-                    className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${
-                      selected
-                        ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
+                    className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${selected
+                      ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -1098,7 +1096,7 @@ export function MatchCentre() {
               role="tabpanel"
               aria-labelledby={`side-tab-${sideTab}`}
               className={
-                sideTab === 'chat'
+                sideTab === 'chat' || sideTab === 'ask'
                   ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
                   : 'min-h-0 flex-1 overflow-y-auto pr-1 outline-none'
               }

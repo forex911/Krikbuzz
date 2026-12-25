@@ -153,6 +153,10 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     expect(html).toContain('Who will win the World Cup next year?');
     expect(html).toContain('recorded match data.');
     expect(html).not.toContain('role="alert"');
+    const answersPos = html.indexOf('data-testid="ask-answer-list"');
+    const formPos = html.indexOf('<form');
+    expect(answersPos).toBeGreaterThan(-1);
+    expect(formPos).toBeGreaterThan(answersPos);
   });
 
   it('renders loading, empty, error, offline, and reconnecting states cleanly across components', () => {
