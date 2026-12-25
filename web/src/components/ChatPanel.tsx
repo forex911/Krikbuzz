@@ -98,9 +98,9 @@ export function ChatPanel({
   return (
     <section
       aria-label="Live fan chat"
-      className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
+      className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)] lg:flex lg:h-full lg:min-h-0 lg:flex-col"
     >
-      <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
+      <div className="mb-4 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
         {user ? (
           <>
             <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
@@ -135,24 +135,24 @@ export function ChatPanel({
 
       {(connectionStatus === 'offline' ||
         connectionStatus === 'reconnecting') && (
-        <p
-          role="status"
-          className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
-        >
-          {connectionStatus === 'offline' ? (
-            <AlertCircleIcon className="h-4 w-4 shrink-0" />
-          ) : (
-            <RefreshIcon className="h-4 w-4 shrink-0" />
-          )}
-          <span>
-            {connectionStatus === 'offline'
-              ? 'Browser offline — new messages will sync when reconnected.'
-              : 'Reconnecting — missed chat messages will refresh on reconnect.'}
-          </span>
-        </p>
-      )}
+          <p
+            role="status"
+            className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
+          >
+            {connectionStatus === 'offline' ? (
+              <AlertCircleIcon className="h-4 w-4 shrink-0" />
+            ) : (
+              <RefreshIcon className="h-4 w-4 shrink-0" />
+            )}
+            <span>
+              {connectionStatus === 'offline'
+                ? 'Browser offline — new messages will sync when reconnected.'
+                : 'Reconnecting — missed chat messages will refresh on reconnect.'}
+            </span>
+          </p>
+        )}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
           Fan Chat
         </h2>
@@ -161,7 +161,7 @@ export function ChatPanel({
         </span>
       </div>
 
-      <div className="relative mt-3">
+      <div className="relative mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         {loading ? (
           <div
             aria-busy="true"
@@ -198,7 +198,7 @@ export function ChatPanel({
             ref={listRef}
             onScroll={handleListScroll}
             data-testid="chat-message-list"
-            className="h-[240px] space-y-2 overflow-y-auto pt-1 pr-1 lg:h-[320px]"
+            className="h-[240px] space-y-2 overflow-y-auto pt-1 pr-1 lg:h-auto lg:min-h-0 lg:flex-1"
           >
             {messages.map((msg) => {
               const isMine = user !== null && msg.name === user.name;
@@ -206,11 +206,10 @@ export function ChatPanel({
               return (
                 <li
                   key={msg.id}
-                  className={`rounded-[12px] border px-3 py-2.5 ${
-                    isMine
-                      ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
-                      : 'border-[var(--border-default)] bg-[var(--bg-muted)]'
-                  }`}
+                  className={`rounded-[12px] border px-3 py-2.5 ${isMine
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-muted)]'
+                    }`}
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="truncate text-xs font-bold text-[var(--text-primary)]">
@@ -248,7 +247,7 @@ export function ChatPanel({
       {noticeMessage && (
         <p
           role="status"
-          className="mt-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+          className="mt-3 shrink-0 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
         >
           {noticeMessage}
         </p>
@@ -257,14 +256,14 @@ export function ChatPanel({
       {errorMessage && (
         <p
           role="alert"
-          className="mt-3 flex items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+          className="mt-3 flex shrink-0 items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
         >
           <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wicket)]" />
           <span>{errorMessage}</span>
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-4 space-y-2">
+      <form onSubmit={handleSubmit} className="mt-4 shrink-0 space-y-2">
         <div className="flex gap-2">
           <label htmlFor={inputId} className="sr-only">
             Chat message
@@ -299,11 +298,10 @@ export function ChatPanel({
         {draft.length > 220 && (
           <p
             id={`${inputId}-limit`}
-            className={`tabular-score text-right text-xs font-semibold ${
-              overLimit
-                ? 'text-[var(--wicket)]'
-                : 'text-[var(--text-secondary)]'
-            }`}
+            className={`tabular-score text-right text-xs font-semibold ${overLimit
+              ? 'text-[var(--wicket)]'
+              : 'text-[var(--text-secondary)]'
+              }`}
           >
             {trimmedLength}/{CHAT_MAX_CHARS}
           </p>

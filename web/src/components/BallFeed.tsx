@@ -64,7 +64,7 @@ export function BallFeed({
       )}
 
       {pendingNewCount > 0 && (
-        <div className="sticky top-[184px] z-20 flex justify-center lg:top-[152px]">
+        <div className="sticky top-[184px] z-20 flex justify-center lg:top-2">
           <button
             type="button"
             onClick={onJumpToLatest}

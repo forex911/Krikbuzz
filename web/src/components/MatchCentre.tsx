@@ -142,6 +142,7 @@ export function MatchCentre() {
   const highestSeqRef = useRef(0);
   const seenSeqsRef = useRef<Set<number>>(new Set());
   const frozenCutoffRef = useRef<number | null>(null);
+  const feedPaneRef = useRef<HTMLDivElement | null>(null);
   const openOverStateRef = useRef<OpenOverState | null>(null);
   const pendingAuthActionRef = useRef<PendingAuthAction | null>(null);
   const lastOverMarkerRef = useRef<{ innings: number; over: number } | null>(
@@ -404,8 +405,10 @@ export function MatchCentre() {
   ]);
 
   useEffect(() => {
+    const feedEl = feedPaneRef.current;
+
     const handleScroll = (): void => {
-      const y = window.scrollY;
+      const y = Math.max(window.scrollY, feedEl?.scrollTop ?? 0);
       if (y > SCROLL_LOCK_THRESHOLD_PX && frozenCutoffRef.current === null) {
         frozenCutoffRef.current = highestSeqRef.current;
         setFrozenCutoffSeq(highestSeqRef.current);
@@ -420,7 +423,11 @@ export function MatchCentre() {
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    feedEl?.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      feedEl?.removeEventListener('scroll', handleScroll);
+    };
   }, []);
 
   const allBallsNewestFirst = useMemo(
@@ -805,7 +812,11 @@ export function MatchCentre() {
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    const behavior = reduced ? 'auto' : 'smooth';
+    if (feedPaneRef.current && feedPaneRef.current.scrollTop > 0) {
+      feedPaneRef.current.scrollTo({ top: 0, behavior });
+    }
+    window.scrollTo({ top: 0, behavior });
   };
 
   function handleTabKeyDown<T extends string>(
@@ -835,7 +846,7 @@ export function MatchCentre() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
       <a
         href="#main-content"
         className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-[12px] focus:bg-[var(--primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--primary-ink)] focus:not-sr-only"
@@ -844,7 +855,7 @@ export function MatchCentre() {
       </a>
 
       {/* Sticky header: compact scoreboard + mobile tab bar */}
-      <div className="sticky top-0 z-30 bg-[var(--bg-card)] shadow-[var(--shadow-sticky)]">
+      <div className="sticky top-0 z-30 shrink-0 bg-[var(--bg-card)] shadow-[var(--shadow-sticky)]">
         <div className="mx-auto max-w-6xl">
           <Scoreboard
             match={match}
@@ -894,17 +905,18 @@ export function MatchCentre() {
         </div>
       </div>
 
-      {/* Main layout: single column on 320/360px mobile, two columns on desktop */}
+      {/* Main layout: single column on 320/360px mobile, independent split-scroll panes on desktop */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto max-w-6xl px-4 py-4 outline-none lg:grid lg:grid-cols-12 lg:gap-6 lg:py-6"
+        className="mx-auto w-full max-w-6xl px-4 py-4 outline-none lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6 lg:py-4"
       >
         <div
+          ref={feedPaneRef}
           id="mobile-panel-feed"
           role="tabpanel"
           aria-labelledby="mobile-tab-feed"
-          className={`${mobileTab === 'feed' ? 'block' : 'hidden'} lg:col-span-7 lg:block`}
+          className={`${mobileTab === 'feed' ? 'block' : 'hidden'} lg:col-span-7 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2`}
         >
           <BallFeed
             balls={visibleFeedBalls}
@@ -996,13 +1008,13 @@ export function MatchCentre() {
 
         <aside
           aria-label="Interactive match panels"
-          className="hidden lg:col-span-5 lg:block"
+          className="hidden lg:col-span-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col"
         >
-          <div className="sticky top-[160px] space-y-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-4">
             <div
               role="tablist"
               aria-label="Side panel tabs"
-              className="grid grid-cols-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-1"
+              className="grid shrink-0 grid-cols-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-1"
             >
               {SIDE_TABS.map((tab) => {
                 const selected = sideTab === tab.id;
@@ -1041,6 +1053,11 @@ export function MatchCentre() {
               id={`side-panel-${sideTab}`}
               role="tabpanel"
               aria-labelledby={`side-tab-${sideTab}`}
+              className={
+                sideTab === 'chat'
+                  ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                  : 'min-h-0 flex-1 overflow-y-auto pr-1'
+              }
             >
               {sideTab === 'predict' && (
                 <PredictPanel

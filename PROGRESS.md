@@ -120,6 +120,7 @@
   - `npm run lint`, `npm test` (`25 passed` across 5 test files), `npx tsc --noEmit`, `npm run build` (clean, routes: `/`, `/_not-found`, `/icon.svg`).
   - Live Chrome checks against `next start` (`:3000`) & local `api/` (`:3001`): `stickyHeaderHeightPx: 179`, `scoreFontSize: 50px` (`48px` height), `thisOverChipHeightPx: 32`, `CHAT_TEXT_CHECK` (`rgb(15, 23, 42)` at `15px` on `rgb(241, 245, 249)`), all interactive buttons/inputs `>= 44px` across Feed/Predict/Chat/Ask/AuthModal, `0 px` horizontal overflow at `320`, `360`, `768`, and `1280` px, `/icon.svg` `200`, `prefers-reduced-motion: reduce` verified, `0` runtime exceptions.
   - Lighthouse mobile audit: **`performance: 93`, `accessibility: 100`, `best-practices: 100`, `seo: 100`** (`CLS: 0.002`, `LCP: 3.0 s`, `TBT: 160 ms`).
+  - Added independent desktop (`lg+`) vertical scroll containers in `MatchCentre.tsx`, `BallFeed.tsx`, and `ChatPanel.tsx` so Ball Feed (`feedPaneRef`) and Chat/Predict/Ask scroll separately while preserving `"N new balls"` feed freeze (`feedScrollTop: 340`, `chatScrollTop: 10`, `winY: 0`, `AFTER_JUMP_TO_LATEST: feedScrollTop=0`).
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
