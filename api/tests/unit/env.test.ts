@@ -12,7 +12,7 @@ describe('parseEnv', () => {
     SIMULATOR_ENABLED: 'true',
   };
 
-  it('parses valid Module 3 environment variables and normalizes WEB_ORIGIN and ADMIN_EMAIL', () => {
+  it('parses valid Module 6 environment variables and applies provider default models', () => {
     const env = parseEnv({
       ...validEnv,
       PORT: '8080',
@@ -28,7 +28,29 @@ describe('parseEnv', () => {
       ADMIN_EMAIL: 'admin@krikbuzz.local',
       ADMIN_PASSWORD: 'admin-password-123',
       SIMULATOR_ENABLED: false,
+      LLM_PROVIDER: 'gemini',
+      LLM_MODEL: 'gemini-3.5-flash-lite',
+      LLM_API_KEY: undefined,
     });
+
+    const groqEnv = parseEnv({
+      ...validEnv,
+      LLM_PROVIDER: 'groq',
+      LLM_MODEL: '  ',
+      LLM_API_KEY: '  ',
+    });
+    expect(groqEnv.LLM_PROVIDER).toBe('groq');
+    expect(groqEnv.LLM_MODEL).toBe('llama-3.1-8b-instant');
+    expect(groqEnv.LLM_API_KEY).toBeUndefined();
+
+    const customModel = parseEnv({
+      ...validEnv,
+      LLM_PROVIDER: 'gemini',
+      LLM_MODEL: 'gemini-3.8-flash',
+      LLM_API_KEY: 'dummy-key',
+    });
+    expect(customModel.LLM_MODEL).toBe('gemini-3.8-flash');
+    expect(customModel.LLM_API_KEY).toBe('dummy-key');
   });
 
   it.each(['', 'abc', '0', '-1', '65536', '3000.5', undefined])(

@@ -10,7 +10,9 @@ import { createApp } from '../../src/http/app.js';
 import { seedAdmin } from '../../src/modules/auth/auth.service.js';
 import type { BallMessage } from '../../src/modules/balls/ball.serializer.js';
 import { getBallsSinceBatch } from '../../src/modules/balls/balls.repository.js';
+import { createLlmAdapter } from '../../src/llm/adapter.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
+import { createChatService } from '../../src/modules/chat/chat.service.js';
 import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
 import { createRealtimeHub } from '../../src/realtime/hub.js';
 
@@ -21,6 +23,10 @@ describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate
   const createdMatchIds: string[] = [];
   const createdUserIds: number[] = [];
   let pool: DbPool;
+  const offlineLlm = createLlmAdapter({
+    provider: 'gemini',
+    model: 'gemini-3.5-flash-lite',
+  });
   let adminToken: string;
 
   beforeAll(async () => {
@@ -39,6 +45,7 @@ describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate
       jwtSecret,
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
     });
     const loginRes = await request(app).post('/api/auth/login').send({
       email: adminEmail,
@@ -83,6 +90,7 @@ describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate
       jwtSecret,
       ballsService,
       predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({

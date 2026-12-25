@@ -9,7 +9,9 @@ import { WebSocket } from 'ws';
 import { runMigrations } from '../../src/db/migrate.js';
 import { checkDbHealth, closePool, createPool, type DbPool } from '../../src/db/pool.js';
 import { createApp } from '../../src/http/app.js';
+import { createLlmAdapter } from '../../src/llm/adapter.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
+import { createChatService } from '../../src/modules/chat/chat.service.js';
 import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
 import { createRealtimeHub } from '../../src/realtime/hub.js';
 
@@ -18,6 +20,10 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
     process.env['DATABASE_URL'] ?? 'postgres://krikbuzz:krikbuzz@localhost:5433/krikbuzz';
   const jwtSecret = 'test-jwt-secret-at-least-16-chars';
   let pool: DbPool;
+  const offlineLlm = createLlmAdapter({
+    provider: 'gemini',
+    model: 'gemini-3.5-flash-lite',
+  });
 
   beforeAll(async () => {
     pool = createPool(databaseUrl);
@@ -36,6 +42,7 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       jwtSecret,
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
     });
 
     const res = await request(app).get('/api/health');
@@ -53,6 +60,7 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       jwtSecret,
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
     });
 
     const res = await request(app).get('/api/health');
@@ -89,6 +97,7 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       jwtSecret,
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({ server, db: pool });

@@ -1,15 +1,18 @@
 import cors from 'cors';
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import type { AuthDb } from '../modules/auth/auth.repository.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
 import { createBallsRouter } from '../modules/balls/balls.routes.js';
 import type { BallsService } from '../modules/balls/balls.service.js';
+import { createChatRouter } from '../modules/chat/chat.routes.js';
+import type { ChatService } from '../modules/chat/chat.service.js';
 import type { MatchesDb } from '../modules/matches/matches.repository.js';
 import { createMatchesRouter } from '../modules/matches/matches.routes.js';
 import { createPredictionsRouter } from '../modules/predictions/predictions.routes.js';
 import type { PredictionsService } from '../modules/predictions/predictions.service.js';
 import { createRequireAuth } from './middleware/auth.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errors.js';
+import { createUserRateLimiter } from './middleware/rateLimit.js';
 
 export interface AppDependencies {
   webOrigin: string;
@@ -18,11 +21,16 @@ export interface AppDependencies {
   jwtSecret: string;
   ballsService: BallsService;
   predictionsService: PredictionsService;
+  chatService: ChatService;
+  chatRateLimit?: RequestHandler;
 }
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
   const requireAuth = createRequireAuth(deps.jwtSecret);
+  const chatRateLimit =
+    deps.chatRateLimit ??
+    createUserRateLimiter({ maxRequests: 5, windowMs: 10_000 });
 
   app.disable('x-powered-by');
   app.use(
@@ -58,6 +66,14 @@ export function createApp(deps: AppDependencies): Express {
     createPredictionsRouter({
       predictionsService: deps.predictionsService,
       requireAuth,
+    }),
+  );
+  app.use(
+    '/api/matches',
+    createChatRouter({
+      chatService: deps.chatService,
+      requireAuth,
+      chatRateLimit,
     }),
   );
 

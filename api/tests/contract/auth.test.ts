@@ -11,7 +11,9 @@ import { errorHandler, notFoundHandler } from '../../src/http/middleware/errors.
 import { requireRole } from '../../src/http/middleware/role.js';
 import { createAuthRouter } from '../../src/modules/auth/auth.routes.js';
 import { seedAdmin } from '../../src/modules/auth/auth.service.js';
+import { createLlmAdapter } from '../../src/llm/adapter.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
+import { createChatService } from '../../src/modules/chat/chat.service.js';
 import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
 
 describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () => {
@@ -20,6 +22,10 @@ describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () 
   const jwtSecret = 'contract-test-jwt-secret-at-least-16-chars';
   const createdUserIds: number[] = [];
   let pool: DbPool;
+  const offlineLlm = createLlmAdapter({
+    provider: 'gemini',
+    model: 'gemini-3.5-flash-lite',
+  });
 
   beforeAll(async () => {
     pool = createPool(databaseUrl);
@@ -69,6 +75,7 @@ describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () 
       jwtSecret,
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
     });
     const protectedApp = buildTestApp();
     const email = uniqueEmail('role-test');
@@ -123,6 +130,7 @@ describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () 
       jwtSecret,
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
     });
     const email = uniqueEmail('dup');
 

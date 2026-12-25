@@ -3,8 +3,10 @@ import http from 'node:http';
 import { getEnv } from './config/env.js';
 import { checkDbHealth, closePool, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
+import { createLlmAdapter } from './llm/adapter.js';
 import { seedAdmin } from './modules/auth/auth.service.js';
 import { createBallsService } from './modules/balls/balls.service.js';
+import { createChatService } from './modules/chat/chat.service.js';
 import {
   createLeaderboardPublisher,
   createPredictionsService,
@@ -26,8 +28,15 @@ async function startServer(): Promise<void> {
     throw err;
   }
 
+  const llmAdapter = createLlmAdapter({
+    provider: env.LLM_PROVIDER,
+    model: env.LLM_MODEL,
+    apiKey: env.LLM_API_KEY,
+  });
+
   const ballsService = createBallsService({ pool });
   const predictionsService = createPredictionsService({ pool });
+  const chatService = createChatService({ db: pool, llmAdapter });
 
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
@@ -36,6 +45,7 @@ async function startServer(): Promise<void> {
     jwtSecret: env.JWT_SECRET,
     ballsService,
     predictionsService,
+    chatService,
   });
 
   const server = http.createServer(app);
@@ -50,6 +60,10 @@ async function startServer(): Promise<void> {
     if (overScored) {
       publishLeaderboard(matchId);
     }
+  });
+
+  chatService.onChatMessage((matchId, message) => {
+    hub.broadcast(matchId, { type: 'chat', message });
   });
 
   let simulatorLoop: SimulatorLoop | null = null;

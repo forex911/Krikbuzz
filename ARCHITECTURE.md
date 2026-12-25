@@ -94,7 +94,7 @@ Error shape: {"error":{"code","message"}}.
 - JWT with expiry; bcrypt or argon2 for passwords. CORS limited to the web origin.
 - Rate limit: in-memory sliding window per user.
 - The simulator resumes from the last stored ball and runs in one instance only.
-- Env: DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, LLM_PROVIDER, LLM_API_KEY, WEB_ORIGIN, SIMULATOR_ENABLED.
+- Env: DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, WEB_ORIGIN, SIMULATOR_ENABLED.
 
 ## 11. At 100,000 fans
 The single process fails first: open sockets and fan-out bandwidth. Then reconnect storms hit the database. Fix with several hub instances behind a load balancer, Redis pub/sub, one dedicated simulator, a cache of recent balls, shared rate limits and batched chat.

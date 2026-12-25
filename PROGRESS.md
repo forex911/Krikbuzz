@@ -1,7 +1,7 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** `05-predictions` complete locally; awaiting Module 6 (`06-chat`) approval (`go`)
+- **Active Module:** `06-chat` complete locally; awaiting Module 7 (`07-ai`) approval (`go`)
 - **Scope:** Backend only (`api/`, `api/migrations/`, `docker-compose.yml`, `PROGRESS.md`). `web/` is untouched.
 
 ## Completed Modules
@@ -48,8 +48,18 @@
   - Integrated exact-once over scoring (`10` exact, `3` neighbouring, `0` opposite) into `balls.service.ts` inside the ball transaction (so scoring failures roll back the ball cleanly with no `seq` gap), and wired `createLeaderboardPublisher` in `server.ts` on an independent fire-and-forget queue after ball broadcast.
 - **Local verification:**
   - `npm run migrate` (`Applied 1 migration(s): 003_create_predictions_and_over_results.sql`)
-  - `npm run lint` (clean), `npm test` (`62 passed` across 12 test files), `npm run build` (clean).
-  - Live `node dist/server.js`: `GET /api/matches/demo` (`openOver: {"innings":1,"overNo":2}`), `POST /api/matches/demo/predictions` (`201` on open over, `409 PREDICTION_EXISTS` on duplicate, `409 OVER_NOT_OPEN` on wrong over), `GET /api/matches/demo/leaderboard` (`200 {"entries":[{"name":"ProbePredictor","points":0}]}`).
+  - `npm run lint`, `npm test` (`62 passed`), `npm run build`, live `/api/matches/demo/predictions` (`201`, `409` duplicate/wrong over), `/api/matches/demo/leaderboard` (`200`).
+
+### Module 6: `06-chat`
+- **What was built:**
+  - `api/migrations/004_create_chat_messages.sql` (`chat_messages` with `(match_id, id)` index).
+  - `api/src/llm/` (`fallbacks.ts`, `providers.ts`, `adapter.ts`): single Gemini/Groq adapter with configurable `LLM_MODEL` (defaulting to `gemini-3.5-flash-lite` or `llama-3.1-8b-instant`), 3 s timeout, JSON-data-only user prompt, strict `{ allowed: boolean }` reply schema, and graceful fallback when `LLM_API_KEY` is missing or the LLM is down.
+  - Whole-word moderation word list covering English, Hindi, and Tamil (romanised + native scripts) plus explicit threat phrases, while allowing cricket slang (`"he's killing it"`, `"what a killer yorker"`).
+  - `api/src/http/middleware/rateLimit.ts` (in-memory sliding window: 5 requests / 10 s per user) and `api/src/modules/chat/` (`POST /api/matches/:id/chat`, `GET /api/matches/:id/chat`, and live WS `"type":"chat"` broadcast).
+- **Local verification:**
+  - `npm run migrate` (`Applied 1 migration(s): 004_create_chat_messages.sql`)
+  - `npm run lint` (clean), `npm test` (`68 passed` across 14 test files; zero real LLM calls), `npm run build` (clean).
+  - Live `node dist/server.js` (with fallback word-list moderation): `POST /api/matches/demo/chat` (`201` cricket slang, `422` blocked abuse, `429` 6th request in 10s), WS `"type":"chat"` delivered, `GET /api/matches/demo/chat` (`200`).
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
@@ -65,6 +75,8 @@
   - Verify live reconnect with `?since=<lastSeq>` produces no gap or duplicate.
 - **Module 5 (`05-predictions`):**
   - Confirm `POST https://<render-service>.onrender.com/api/matches/demo/predictions` accepts only the current open over (`201`), rejects duplicates/late overs (`409`), and updates `GET /api/matches/demo/leaderboard` + WS `"type":"leaderboard"` once the over completes.
+- **Module 6 (`06-chat`):**
+  - **Verify with a real key:** once `LLM_API_KEY` is configured on Render (with `LLM_PROVIDER` and `LLM_MODEL`), verify `POST /api/matches/demo/chat` allows clean cricket chat (`201`), blocks subtle abuse flagged by the live LLM (`422`), enforces `429` after 5 requests in 10 s, and broadcasts `"type":"chat"` live.
 
 ## Decisions & Notes
 - **Compose port `5433`:** Local Windows `postgresql-x64-18` occupies port `5432`, so `docker-compose.yml` defaults to `${POSTGRES_PORT:-5433}:5432` and `api/.env.example` uses `localhost:5433`.
@@ -73,4 +85,5 @@
 - **Module 3 ball snapshots & serializer:** Each `balls` row persists `non_striker`, `innings_runs`, `innings_wickets`, and `innings_legal_balls` in the commit transaction, allowing exact `?since=` mid-innings scores and exact strike/bowler resume on restart.
 - **Module 4 close codes & replay buffer:** Invalid WS query/unknown match closes with `1008`; failed replay DB query closes that socket with `1011`; slow live clients (`> 1 MB` `bufferedAmount`) or replay buffer overflow (`> 500` queued items) close with `1013`.
 - **Module 5 predictions & scoring:** Only the next unstarted over accepts predictions (`FOR UPDATE` match lock prevents late inserts racing the first delivery). Over scoring (`10` exact, `3` neighbouring, `0` opposite) runs inside the ball commit transaction both when an over completes (6 legal balls) and when an innings ends mid-over (10th wicket); unbowled overs remain unscored. Leaderboard entries expose only `{ name, points }` and broadcast asynchronously on a separate queue after ball broadcast.
+- **Module 6 LLM & moderation:** Built with offline fallbacks (`LLM_API_KEY` empty by default, `vitest.config.ts` pins `LLM_API_KEY=""`, zero real LLM calls in tests). `LLM_MODEL` defaults to `gemini-3.5-flash-lite` (Gemini) or `llama-3.1-8b-instant` (Groq). Verify with a real key once `LLM_API_KEY` is available.
 - **Test data safety:** Contract tests use unique UUID-based emails/matches and clean up only rows they insert; existing dev data is untouched.

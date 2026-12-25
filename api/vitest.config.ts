@@ -5,6 +5,7 @@ export default defineConfig({
     environment: 'node',
     env: {
       SIMULATOR_ENABLED: 'false',
+      LLM_API_KEY: '',
     },
     include: ['tests/**/*.test.ts'],
     testTimeout: 10_000,
