@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const DEFAULT_LLM_MODELS = {
   gemini: 'gemini-3.5-flash-lite',
-  groq: 'llama-3.1-8b-instant',
+  groq: 'openai/gpt-oss-20b',
 } as const;
 
 export type LlmProviderName = keyof typeof DEFAULT_LLM_MODELS;

@@ -89,7 +89,7 @@ describe('chat moderation word list, LLM adapter (mocked fetch), and sliding-win
 
     const groq = createLlmAdapter({
       provider: 'groq',
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-20b',
       apiKey: 'fake-groq-key',
       fetchFn: groqFetch,
     });
@@ -103,7 +103,7 @@ describe('chat moderation word list, LLM adapter (mocked fetch), and sliding-win
       model: string;
       messages: Array<{ role: string; content: string }>;
     };
-    expect(groqBody.model).toBe('llama-3.1-8b-instant');
+    expect(groqBody.model).toBe('openai/gpt-oss-20b');
     expect(groqBody.messages[1]?.content).toBe(
       JSON.stringify({ message: 'what a killer yorker' }),
     );
@@ -153,7 +153,7 @@ describe('chat moderation word list, LLM adapter (mocked fetch), and sliding-win
       );
     const badJson = createLlmAdapter({
       provider: 'groq',
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-20b',
       apiKey: 'fake-key',
       fetchFn: badJsonFetch,
       onError: (err) => errors.push(err),

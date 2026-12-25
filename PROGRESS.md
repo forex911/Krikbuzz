@@ -53,7 +53,7 @@
 ### Module 6: `06-chat`
 - **What was built:**
   - `api/migrations/004_create_chat_messages.sql` (`chat_messages` with `(match_id, id)` index).
-  - `api/src/llm/` (`fallbacks.ts`, `providers.ts`, `adapter.ts`): single Gemini/Groq adapter with configurable `LLM_MODEL` (defaulting to `gemini-3.5-flash-lite` or `llama-3.1-8b-instant`), 3 s timeout, JSON-data-only user prompt, strict `{ allowed: boolean }` reply schema, and graceful fallback when `LLM_API_KEY` is missing or the LLM is down.
+  - `api/src/llm/` (`fallbacks.ts`, `providers.ts`, `adapter.ts`): single Gemini/Groq adapter with configurable `LLM_MODEL` (defaulting to `gemini-3.5-flash-lite` or `openai/gpt-oss-20b`), 3 s timeout, JSON-data-only user prompt, strict `{ allowed: boolean }` reply schema, and graceful fallback when `LLM_API_KEY` is missing or the LLM is down.
   - Whole-word moderation word list covering English, Hindi, and Tamil (romanised + native scripts) plus explicit threat phrases, while allowing cricket slang (`"he's killing it"`, `"what a killer yorker"`).
   - `api/src/http/middleware/rateLimit.ts` (in-memory sliding window: 5 requests / 10 s per user) and `api/src/modules/chat/` (`POST /api/matches/:id/chat`, `GET /api/matches/:id/chat`, and live WS `"type":"chat"` broadcast).
 - **Local verification:**
@@ -85,5 +85,5 @@
 - **Module 3 ball snapshots & serializer:** Each `balls` row persists `non_striker`, `innings_runs`, `innings_wickets`, and `innings_legal_balls` in the commit transaction, allowing exact `?since=` mid-innings scores and exact strike/bowler resume on restart.
 - **Module 4 close codes & replay buffer:** Invalid WS query/unknown match closes with `1008`; failed replay DB query closes that socket with `1011`; slow live clients (`> 1 MB` `bufferedAmount`) or replay buffer overflow (`> 500` queued items) close with `1013`.
 - **Module 5 predictions & scoring:** Only the next unstarted over accepts predictions (`FOR UPDATE` match lock prevents late inserts racing the first delivery). Over scoring (`10` exact, `3` neighbouring, `0` opposite) runs inside the ball commit transaction both when an over completes (6 legal balls) and when an innings ends mid-over (10th wicket); unbowled overs remain unscored. Leaderboard entries expose only `{ name, points }` and broadcast asynchronously on a separate queue after ball broadcast.
-- **Module 6 LLM & moderation:** Built with offline fallbacks (`LLM_API_KEY` empty by default, `vitest.config.ts` pins `LLM_API_KEY=""`, zero real LLM calls in tests). `LLM_MODEL` defaults to `gemini-3.5-flash-lite` (Gemini) or `llama-3.1-8b-instant` (Groq). Verify with a real key once `LLM_API_KEY` is available.
+- **Module 6 LLM & moderation:** Built with offline fallbacks (`LLM_API_KEY` empty by default, `vitest.config.ts` pins `LLM_API_KEY=""`, zero real LLM calls in tests). `LLM_MODEL` defaults to `gemini-3.5-flash-lite` (Gemini) or `openai/gpt-oss-20b` (Groq, updated per Groq deprecations docs). Verify with a real key once `LLM_API_KEY` is available.
 - **Test data safety:** Contract tests use unique UUID-based emails/matches and clean up only rows they insert; existing dev data is untouched.

@@ -40,7 +40,7 @@ describe('parseEnv', () => {
       LLM_API_KEY: '  ',
     });
     expect(groqEnv.LLM_PROVIDER).toBe('groq');
-    expect(groqEnv.LLM_MODEL).toBe('llama-3.1-8b-instant');
+    expect(groqEnv.LLM_MODEL).toBe('openai/gpt-oss-20b');
     expect(groqEnv.LLM_API_KEY).toBeUndefined();
 
     const customModel = parseEnv({
