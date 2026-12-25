@@ -38,6 +38,21 @@ const envSchema = z.object({
         return z.NEVER;
       }
     }),
+  JWT_SECRET: z
+    .string({ required_error: 'JWT_SECRET is required' })
+    .min(16, 'JWT_SECRET must be at least 16 characters'),
+  ADMIN_EMAIL: z
+    .string({ required_error: 'ADMIN_EMAIL is required' })
+    .trim()
+    .email('ADMIN_EMAIL must be a valid email')
+    .transform((value) => value.toLowerCase()),
+  ADMIN_PASSWORD: z
+    .string({ required_error: 'ADMIN_PASSWORD is required' })
+    .min(6, 'ADMIN_PASSWORD must be at least 6 characters')
+    .refine(
+      (value) => Buffer.byteLength(value, 'utf8') <= 72,
+      'ADMIN_PASSWORD must be at most 72 bytes',
+    ),
 });
 
 export type Env = z.infer<typeof envSchema>;

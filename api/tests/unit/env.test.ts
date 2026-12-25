@@ -4,27 +4,28 @@ import { parseEnv } from '../../src/config/env.js';
 describe('parseEnv', () => {
   const validEnv = {
     PORT: '3001',
-    DATABASE_URL: 'postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz',
+    DATABASE_URL: 'postgres://krikbuzz:krikbuzz@localhost:5433/krikbuzz',
     WEB_ORIGIN: 'http://localhost:3000',
+    JWT_SECRET: 'test-jwt-secret-at-least-16-chars',
+    ADMIN_EMAIL: 'Admin@Krikbuzz.Local',
+    ADMIN_PASSWORD: 'admin-password-123',
   };
 
-  it('parses valid Module 1 environment variables without requiring later-module keys', () => {
-    const env = parseEnv(validEnv);
-    expect(env).toEqual({
-      PORT: 3001,
-      DATABASE_URL: 'postgres://krikbuzz:krikbuzz@localhost:5432/krikbuzz',
-      WEB_ORIGIN: 'http://localhost:3000',
-    });
-  });
-
-  it('accepts postgresql:// URLs and normalizes WEB_ORIGIN trailing slashes', () => {
+  it('parses valid Module 2 environment variables and normalizes WEB_ORIGIN and ADMIN_EMAIL', () => {
     const env = parseEnv({
+      ...validEnv,
       PORT: '8080',
       DATABASE_URL: 'postgresql://user:pass@db.neon.tech/neondb?sslmode=require',
       WEB_ORIGIN: 'https://krikbuzz.example.com/',
     });
-    expect(env.PORT).toBe(8080);
-    expect(env.WEB_ORIGIN).toBe('https://krikbuzz.example.com');
+    expect(env).toEqual({
+      PORT: 8080,
+      DATABASE_URL: 'postgresql://user:pass@db.neon.tech/neondb?sslmode=require',
+      WEB_ORIGIN: 'https://krikbuzz.example.com',
+      JWT_SECRET: 'test-jwt-secret-at-least-16-chars',
+      ADMIN_EMAIL: 'admin@krikbuzz.local',
+      ADMIN_PASSWORD: 'admin-password-123',
+    });
   });
 
   it.each(['', 'abc', '0', '-1', '65536', '3000.5', undefined])(
@@ -35,16 +36,13 @@ describe('parseEnv', () => {
   );
 
   it('rejects missing or non-postgres DATABASE_URL without leaking secret strings', () => {
-    expect(() =>
-      parseEnv({ ...validEnv, DATABASE_URL: 'mysql://user:supersecret@localhost/db' }),
-    ).toThrow(/DATABASE_URL/);
-
     let thrownMessage = '';
     try {
       parseEnv({ ...validEnv, DATABASE_URL: 'mysql://user:supersecret@localhost/db' });
     } catch (err) {
       thrownMessage = err instanceof Error ? err.message : '';
     }
+    expect(thrownMessage).toMatch(/DATABASE_URL/);
     expect(thrownMessage).not.toContain('supersecret');
   });
 
@@ -54,4 +52,35 @@ describe('parseEnv', () => {
       expect(() => parseEnv({ ...validEnv, WEB_ORIGIN: origin })).toThrow(/WEB_ORIGIN/);
     },
   );
+
+  it('rejects missing or short JWT_SECRET without leaking value', () => {
+    let thrownMessage = '';
+    try {
+      parseEnv({ ...validEnv, JWT_SECRET: 'shortsecret123' });
+    } catch (err) {
+      thrownMessage = err instanceof Error ? err.message : '';
+    }
+    expect(thrownMessage).toMatch(/JWT_SECRET/);
+    expect(thrownMessage).not.toContain('shortsecret123');
+  });
+
+  it('rejects invalid ADMIN_EMAIL and out-of-range ADMIN_PASSWORD without leaking password', () => {
+    expect(() => parseEnv({ ...validEnv, ADMIN_EMAIL: 'not-an-email' })).toThrow(
+      /ADMIN_EMAIL/,
+    );
+
+    let shortMsg = '';
+    try {
+      parseEnv({ ...validEnv, ADMIN_PASSWORD: '12345' });
+    } catch (err) {
+      shortMsg = err instanceof Error ? err.message : '';
+    }
+    expect(shortMsg).toMatch(/ADMIN_PASSWORD/);
+    expect(shortMsg).not.toContain('12345');
+
+    const over72Bytes = 'é'.repeat(37);
+    expect(() => parseEnv({ ...validEnv, ADMIN_PASSWORD: over72Bytes })).toThrow(
+      /72 bytes/,
+    );
+  });
 });

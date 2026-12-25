@@ -6,11 +6,20 @@ import { createApp } from '../../src/http/app.js';
 import { AppError, errorHandler, notFoundHandler } from '../../src/http/middleware/errors.js';
 import { validate, type ValidatedData } from '../../src/http/middleware/validate.js';
 
+const stubDb = {
+  async query<T>(): Promise<{ rows: T[] }> {
+    return { rows: [] };
+  },
+};
+const testJwtSecret = 'test-jwt-secret-at-least-16-chars';
+
 describe('HTTP error & validation middleware', () => {
   it('returns standard 404 error shape for unknown routes', async () => {
     const app = createApp({
       webOrigin: 'http://localhost:3000',
       checkDbHealth: async () => undefined,
+      db: stubDb,
+      jwtSecret: testJwtSecret,
     });
 
     const res = await request(app).get('/api/does-not-exist');
@@ -27,6 +36,8 @@ describe('HTTP error & validation middleware', () => {
     const app = createApp({
       webOrigin: 'http://localhost:3000',
       checkDbHealth: async () => undefined,
+      db: stubDb,
+      jwtSecret: testJwtSecret,
     });
 
     const allowed = await request(app)

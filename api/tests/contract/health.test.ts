@@ -14,6 +14,7 @@ import { attachTestWebSocket } from '../../src/realtime/wsTest.js';
 describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => {
   const databaseUrl =
     process.env['DATABASE_URL'] ?? 'postgres://krikbuzz:krikbuzz@localhost:5433/krikbuzz';
+  const jwtSecret = 'test-jwt-secret-at-least-16-chars';
   let pool: DbPool;
 
   beforeAll(() => {
@@ -28,6 +29,8 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
     const app = createApp({
       webOrigin: 'http://localhost:3000',
       checkDbHealth: () => checkDbHealth(pool),
+      db: pool,
+      jwtSecret,
     });
 
     const res = await request(app).get('/api/health');
@@ -41,6 +44,8 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
       checkDbHealth: async () => {
         throw new Error('connection refused');
       },
+      db: pool,
+      jwtSecret,
     });
 
     const res = await request(app).get('/api/health');
@@ -73,6 +78,8 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
     const app = createApp({
       webOrigin: 'http://localhost:3000',
       checkDbHealth: () => checkDbHealth(pool),
+      db: pool,
+      jwtSecret,
     });
     const server = http.createServer(app);
     const wss = attachTestWebSocket(server);

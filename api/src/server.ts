@@ -3,15 +3,28 @@ import http from 'node:http';
 import { getEnv } from './config/env.js';
 import { checkDbHealth, closePool, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
+import { seedAdmin } from './modules/auth/auth.service.js';
 import { attachTestWebSocket } from './realtime/wsTest.js';
 
-function startServer(): void {
+async function startServer(): Promise<void> {
   const env = getEnv();
   const pool = createPool(env.DATABASE_URL);
+
+  try {
+    await seedAdmin(pool, {
+      email: env.ADMIN_EMAIL,
+      password: env.ADMIN_PASSWORD,
+    });
+  } catch (err) {
+    await closePool(pool);
+    throw err;
+  }
 
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     checkDbHealth: () => checkDbHealth(pool),
+    db: pool,
+    jwtSecret: env.JWT_SECRET,
   });
 
   const server = http.createServer(app);
@@ -45,4 +58,8 @@ function startServer(): void {
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-startServer();
+startServer().catch((err: unknown) => {
+  const message = err instanceof Error ? err.message : String(err);
+  console.error('Failed to start server:', message);
+  process.exit(1);
+});
