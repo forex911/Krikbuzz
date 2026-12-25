@@ -12,6 +12,7 @@ import { requireRole } from '../../src/http/middleware/role.js';
 import { createAuthRouter } from '../../src/modules/auth/auth.routes.js';
 import { seedAdmin } from '../../src/modules/auth/auth.service.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
+import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
 
 describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () => {
   const databaseUrl =
@@ -67,6 +68,7 @@ describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () 
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
     const protectedApp = buildTestApp();
     const email = uniqueEmail('role-test');
@@ -120,6 +122,7 @@ describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () 
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
     const email = uniqueEmail('dup');
 

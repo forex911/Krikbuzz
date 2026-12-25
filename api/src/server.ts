@@ -5,6 +5,10 @@ import { checkDbHealth, closePool, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
 import { seedAdmin } from './modules/auth/auth.service.js';
 import { createBallsService } from './modules/balls/balls.service.js';
+import {
+  createLeaderboardPublisher,
+  createPredictionsService,
+} from './modules/predictions/predictions.service.js';
 import { createRealtimeHub } from './realtime/hub.js';
 import { createSimulatorLoop, type SimulatorLoop } from './simulator/loop.js';
 
@@ -23,6 +27,7 @@ async function startServer(): Promise<void> {
   }
 
   const ballsService = createBallsService({ pool });
+  const predictionsService = createPredictionsService({ pool });
 
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
@@ -30,13 +35,21 @@ async function startServer(): Promise<void> {
     db: pool,
     jwtSecret: env.JWT_SECRET,
     ballsService,
+    predictionsService,
   });
 
   const server = http.createServer(app);
   const hub = createRealtimeHub({ server, db: pool });
+  const publishLeaderboard = createLeaderboardPublisher({
+    predictionsService,
+    broadcast: (matchId, message) => hub.broadcast(matchId, message),
+  });
 
-  ballsService.onBallCommitted(({ matchId, ball }) => {
+  ballsService.onBallCommitted(({ matchId, ball, overScored }) => {
     hub.broadcast(matchId, ball);
+    if (overScored) {
+      publishLeaderboard(matchId);
+    }
   });
 
   let simulatorLoop: SimulatorLoop | null = null;

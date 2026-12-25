@@ -8,6 +8,7 @@ import { createApp } from '../../src/http/app.js';
 import { seedAdmin, signup } from '../../src/modules/auth/auth.service.js';
 import type { BallMessage } from '../../src/modules/balls/ball.serializer.js';
 import { createBallsService, type BallCommittedEvent } from '../../src/modules/balls/balls.service.js';
+import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
 import { deriveNextBallContext } from '../../src/simulator/engine.js';
 import { getLatestBallSnapshot } from '../../src/modules/balls/balls.repository.js';
 
@@ -48,6 +49,7 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
     const loginRes = await request(app).post('/api/auth/login').send({
       email: adminEmail,
@@ -88,6 +90,7 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
 
     const listRes = await request(app).get('/api/matches');
@@ -128,6 +131,7 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
 
     const unauth = await request(app).post(`/api/matches/${matchId}/simulate`);
@@ -169,6 +173,7 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       db: pool,
       jwtSecret,
       ballsService,
+      predictionsService: createPredictionsService({ pool }),
     });
 
     const simulated = await Promise.all([

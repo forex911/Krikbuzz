@@ -10,6 +10,7 @@ import { runMigrations } from '../../src/db/migrate.js';
 import { checkDbHealth, closePool, createPool, type DbPool } from '../../src/db/pool.js';
 import { createApp } from '../../src/http/app.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
+import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
 import { createRealtimeHub } from '../../src/realtime/hub.js';
 
 describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integration', () => {
@@ -34,6 +35,7 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
 
     const res = await request(app).get('/api/health');
@@ -50,6 +52,7 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
 
     const res = await request(app).get('/api/health');
@@ -85,6 +88,7 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({ server, db: pool });

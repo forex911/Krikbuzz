@@ -6,6 +6,8 @@ import { createBallsRouter } from '../modules/balls/balls.routes.js';
 import type { BallsService } from '../modules/balls/balls.service.js';
 import type { MatchesDb } from '../modules/matches/matches.repository.js';
 import { createMatchesRouter } from '../modules/matches/matches.routes.js';
+import { createPredictionsRouter } from '../modules/predictions/predictions.routes.js';
+import type { PredictionsService } from '../modules/predictions/predictions.service.js';
 import { createRequireAuth } from './middleware/auth.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errors.js';
 
@@ -15,6 +17,7 @@ export interface AppDependencies {
   db: AuthDb & MatchesDb;
   jwtSecret: string;
   ballsService: BallsService;
+  predictionsService: PredictionsService;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -49,6 +52,13 @@ export function createApp(deps: AppDependencies): Express {
   app.use(
     '/api/matches',
     createBallsRouter({ ballsService: deps.ballsService, requireAuth }),
+  );
+  app.use(
+    '/api/matches',
+    createPredictionsRouter({
+      predictionsService: deps.predictionsService,
+      requireAuth,
+    }),
   );
 
   app.use(notFoundHandler);

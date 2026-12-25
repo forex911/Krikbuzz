@@ -36,7 +36,7 @@ Scores, leaderboard and statistics are derived from these tables, so there is on
 Each match has one serial queue, shared by the simulator and /simulate, so balls commit and broadcast in seq order.
 1. Begin. Increment matches.last_seq and use it as seq.
 2. Insert the ball.
-3. If the over ended, insert over_results and score its predictions in the same transaction.
+3. If the over ended or the innings ended mid-over (10th wicket), insert over_results and score its predictions in the same transaction.
 4. Commit, then broadcast.
 5. Queue commentary. Never await it.
 
@@ -81,7 +81,7 @@ Error shape: {"error":{"code","message"}}.
 - Only the next over that has not started is open. Anything else gets 409.
 - The prediction insert and the ball transaction both lock the match row, so a late prediction cannot slip in.
 - After an innings ends (over 20 or 10 wickets), the open over is over 1 of the next innings.
-- If the innings ends early, predictions for overs never bowled stay unscored.
+- If the innings ends early, the final partial over is scored on the runs made in it; predictions for overs never bowled stay unscored.
 - 10 points exact, 3 for a neighbouring bucket.
 
 ## 9. AI

@@ -6,6 +6,7 @@ import { createApp } from '../../src/http/app.js';
 import { AppError, errorHandler, notFoundHandler } from '../../src/http/middleware/errors.js';
 import { validate, type ValidatedData } from '../../src/http/middleware/validate.js';
 import type { BallsService } from '../../src/modules/balls/balls.service.js';
+import type { PredictionsService } from '../../src/modules/predictions/predictions.service.js';
 
 const stubDb = {
   async query<T>(): Promise<{ rows: T[] }> {
@@ -23,6 +24,14 @@ const stubBallsService: BallsService = {
     return () => undefined;
   },
 };
+const stubPredictionsService: PredictionsService = {
+  async placePrediction() {
+    throw new Error('not implemented in unit stub');
+  },
+  async getLeaderboard() {
+    return [];
+  },
+};
 const testJwtSecret = 'test-jwt-secret-at-least-16-chars';
 
 describe('HTTP error & validation middleware', () => {
@@ -33,6 +42,7 @@ describe('HTTP error & validation middleware', () => {
       db: stubDb,
       jwtSecret: testJwtSecret,
       ballsService: stubBallsService,
+      predictionsService: stubPredictionsService,
     });
 
     const res = await request(app).get('/api/does-not-exist');
@@ -52,6 +62,7 @@ describe('HTTP error & validation middleware', () => {
       db: stubDb,
       jwtSecret: testJwtSecret,
       ballsService: stubBallsService,
+      predictionsService: stubPredictionsService,
     });
 
     const allowed = await request(app)

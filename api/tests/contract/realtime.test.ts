@@ -11,6 +11,7 @@ import { seedAdmin } from '../../src/modules/auth/auth.service.js';
 import type { BallMessage } from '../../src/modules/balls/ball.serializer.js';
 import { getBallsSinceBatch } from '../../src/modules/balls/balls.repository.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
+import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
 import { createRealtimeHub } from '../../src/realtime/hub.js';
 
 describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate ordering, and reconnect', () => {
@@ -37,6 +38,7 @@ describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate
       db: pool,
       jwtSecret,
       ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
     });
     const loginRes = await request(app).post('/api/auth/login').send({
       email: adminEmail,
@@ -80,6 +82,7 @@ describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate
       db: pool,
       jwtSecret,
       ballsService,
+      predictionsService: createPredictionsService({ pool }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({
