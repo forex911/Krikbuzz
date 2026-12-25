@@ -1,8 +1,6 @@
-# Krikbuzz Live (Backend)
+# Krikbuzz Live
 
-Real-time cricket match centre backend: Node.js, TypeScript, Express, `ws` WebSockets, Postgres with SQL migrations, ball simulator, over predictions, fan chat moderation, and grounded AI commentary/Q&A.
-
-> **Scope note:** This repository implements the **backend (`api/`) only**. No `web/` frontend is included.
+Mobile-first real-time cricket match centre: Next.js + Tailwind web client (`web/`) paired with a Node.js, TypeScript, Express, `ws` WebSocket, and Postgres backend (`api/`) with ball simulator, over predictions, fan chat moderation, and grounded AI commentary/Q&A.
 
 ---
 
@@ -69,7 +67,26 @@ npm run build
 npm run dev
 ```
 
-### 4. Load Test (50 Concurrent WebSocket Clients)
+### 4. Configure and Run the Web App (`web/`)
+```bash
+cp web/.env.example web/.env.local
+```
+
+| Variable | Required | Default / Example | Notes |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_URL` | Yes | `http://localhost:3001` | Base HTTP URL for the API server |
+| `NEXT_PUBLIC_WS_URL` | Yes | `ws://localhost:3001/ws` | WebSocket hub endpoint for live deliveries |
+
+```bash
+cd web
+npm ci
+npm run lint
+npm test
+npm run build
+npm run dev   # or npm run start (port 3000)
+```
+
+### 5. Load Test (50 Concurrent WebSocket Clients)
 With the server running (`SIMULATOR_ENABLED=true`):
 ```bash
 cd api
@@ -83,8 +100,7 @@ npm run loadtest -- http://localhost:3001 --duration 10
 - **Live link:** *Pending deployment (Render Web Service + Neon Postgres).*
 - **Not verified yet (honest status):**
   1. **Real LLM calls:** All tests and local checks ran with mocked `fetch` or offline fallbacks (`LLM_API_KEY` unset). Live Gemini / Groq API calls must still be verified with a real key.
-  2. **Live cloud deployment:** The API has been verified locally against Docker Postgres; deploying to Render + Neon and running `npm run loadtest -- https://<service>.onrender.com` is pending.
-  3. **Web app:** `web/` has not been built in this repository (backend-only scope).
+  2. **Live cloud deployment:** Both `api/` (against local Docker Postgres) and `web/` (against local `api/` on `:3001`) are verified locally; deploying to Render + Neon / Vercel and verifying the live production URLs is pending.
 
 ---
 
@@ -122,3 +138,4 @@ npm run loadtest -- http://localhost:3001 --duration 10
 - **Cricket notation:** Commentary uses `(completedOvers).(ball)` (e.g. `0.5` for the 5th ball of over 1, `0.6` for the 6th ball before `score.overs` flips to `1.0`).
 - **Mid-over innings end:** A 10th wicket mid-over scores that partial over on the runs made in it (`applied.overEnded || applied.inningsEnded`); unbowled future overs stay unscored (`points = NULL`).
 - **Commentary 429 cooldown:** On free-tier LLM `429` responses, commentary pauses for a cooldown and uses deterministic templates so Moderation and Ask keep priority.
+- **Web auth session (`localStorage`):** `web/` persists `{ token, user }` in `localStorage` across reloads so Bearer auth stays untouched on `api/`. Any XSS vulnerability in `web/` could read `localStorage`, so all fan names and chat text are rendered strictly as plain text.
