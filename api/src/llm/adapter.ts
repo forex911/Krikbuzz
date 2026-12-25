@@ -4,6 +4,7 @@ import { askIntentSchema, type AskIntent } from '../modules/ai/ai.schema.js';
 import {
   buildTemplateCommentary,
   classifyAskFallback,
+  formatCricketBallNotation,
   isCommentaryGrounded,
   type BallCommentaryFact,
 } from './fallbacks.js';
@@ -39,7 +40,7 @@ const MODERATION_RESPONSE_SCHEMA = {
 
 const COMMENTARY_SYSTEM_PROMPT = [
   'You are a cricket commentator writing a single crisp live commentary line for one delivery.',
-  'Use ONLY the numbers and player names provided in the JSON `ball` object. Never invent statistics, milestones, or external numbers.',
+  'Use ONLY the numbers, `ballNotation` (completedOvers.ball, e.g. 0.5 or 0.6), and player names provided in the JSON `ball` object. Never invent statistics, milestones, or external numbers.',
   'Return a single line of at most 160 characters with no line breaks.',
   'Reply ONLY with JSON matching {"text": string}.',
 ].join(' ');
@@ -163,7 +164,12 @@ export function createLlmAdapter(deps: {
       try {
         const raw = await provider.generateJson({
           systemPrompt: COMMENTARY_SYSTEM_PROMPT,
-          userPayload: JSON.stringify({ ball }),
+          userPayload: JSON.stringify({
+            ball: {
+              ...ball,
+              ballNotation: formatCricketBallNotation(ball.over, ball.ball),
+            },
+          }),
           jsonSchema: COMMENTARY_RESPONSE_SCHEMA,
           timeoutMs,
         });

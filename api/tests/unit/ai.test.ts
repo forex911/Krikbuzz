@@ -3,6 +3,7 @@ import { createLlmAdapter } from '../../src/llm/adapter.js';
 import {
   buildTemplateCommentary,
   classifyAskFallback,
+  formatCricketBallNotation,
   isCommentaryGrounded,
   type BallCommentaryFact,
 } from '../../src/llm/fallbacks.js';
@@ -34,10 +35,15 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
   it('validates grounded commentary and rejects ungrounded numbers, multiline, or >160 chars', () => {
     expect(
       isCommentaryGrounded(
-        '2.3 M. Starc to V. Kohli, FOUR runs! Score moves to 18/1 (1.3 ov).',
+        '1.3 M. Starc to V. Kohli, FOUR runs! Score moves to 18/1 (1.3 ov).',
         sampleBall,
       ),
     ).toBe(true);
+
+    // Reject 1-based over notation ("2.3") when completed overs.ball is "1.3"
+    expect(
+      isCommentaryGrounded('2.3 M. Starc to V. Kohli, FOUR runs!', sampleBall),
+    ).toBe(false);
 
     // Ungrounded number (50 is not in ball data)
     expect(
@@ -54,7 +60,128 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
 
     // Template commentary is always single line, <= 160 chars, and grounded
     const template = buildTemplateCommentary(sampleBall);
+    expect(template.startsWith('1.3 ')).toBe(true);
     expect(isCommentaryGrounded(template, sampleBall)).toBe(true);
+  });
+
+  it('uses cricket notation (completed overs.balls) for 5th ball, 6th ball, wides, and no-balls', () => {
+    expect(formatCricketBallNotation(1, 5)).toBe('0.5');
+    expect(formatCricketBallNotation(1, 6)).toBe('0.6');
+
+    const fifthLegalBall: BallCommentaryFact = {
+      seq: 5,
+      innings: 1,
+      over: 1,
+      ball: 5,
+      batter: 'V. Kohli',
+      bowler: 'M. Starc',
+      runs: 1,
+      extras: 0,
+      extraType: null,
+      wicket: false,
+      wicketType: null,
+      score: { runs: 13, wickets: 1, overs: '0.5', runRate: 15.6 },
+    };
+    const fifthLine = buildTemplateCommentary(fifthLegalBall);
+    expect(fifthLine).toBe(
+      '0.5 M. Starc to V. Kohli: 1 run, rotated the strike cleanly. (13/1, 0.5 ov)',
+    );
+    expect(isCommentaryGrounded(fifthLine, fifthLegalBall)).toBe(true);
+    expect(
+      isCommentaryGrounded('1.5 M. Starc to V. Kohli: 1 run. (13/1, 0.5 ov)', fifthLegalBall),
+    ).toBe(false);
+
+    const sixthLegalBall: BallCommentaryFact = {
+      seq: 6,
+      innings: 1,
+      over: 1,
+      ball: 6,
+      batter: 'V. Kohli',
+      bowler: 'M. Starc',
+      runs: 4,
+      extras: 0,
+      extraType: null,
+      wicket: false,
+      wicketType: null,
+      score: { runs: 17, wickets: 1, overs: '1.0', runRate: 17 },
+    };
+    const sixthLine = buildTemplateCommentary(sixthLegalBall);
+    expect(sixthLine).toBe(
+      '0.6 M. Starc to V. Kohli: FOUR! Timed into the gap to the boundary! (17/1, 1.0 ov)',
+    );
+    expect(isCommentaryGrounded(sixthLine, sixthLegalBall)).toBe(true);
+    expect(
+      isCommentaryGrounded('1.6 M. Starc to V. Kohli: FOUR! (17/1, 1.0 ov)', sixthLegalBall),
+    ).toBe(false);
+
+    const wideBall1: BallCommentaryFact = {
+      seq: 1,
+      innings: 1,
+      over: 1,
+      ball: 1,
+      batter: 'R. Sharma',
+      bowler: 'M. Starc',
+      runs: 1,
+      extras: 1,
+      extraType: 'wide',
+      wicket: false,
+      wicketType: null,
+      score: { runs: 1, wickets: 0, overs: '0.0', runRate: 0 },
+    };
+    const wide1Line = buildTemplateCommentary(wideBall1);
+    expect(wide1Line).toBe(
+      '0.1 M. Starc to R. Sharma: Wide ball, 1 extra run. (1/0, 0.0 ov)',
+    );
+    expect(isCommentaryGrounded(wide1Line, wideBall1)).toBe(true);
+    expect(
+      isCommentaryGrounded('1.1 M. Starc to R. Sharma: Wide ball. (1/0, 0.0 ov)', wideBall1),
+    ).toBe(false);
+
+    const wideBall3: BallCommentaryFact = {
+      seq: 3,
+      innings: 1,
+      over: 1,
+      ball: 3,
+      batter: 'S. Gill',
+      bowler: 'M. Starc',
+      runs: 1,
+      extras: 1,
+      extraType: 'wide',
+      wicket: false,
+      wicketType: null,
+      score: { runs: 7, wickets: 0, overs: '0.2', runRate: 21 },
+    };
+    const wide3Line = buildTemplateCommentary(wideBall3);
+    expect(wide3Line).toBe(
+      '0.3 M. Starc to S. Gill: Wide ball, 1 extra run. (7/0, 0.2 ov)',
+    );
+    expect(isCommentaryGrounded(wide3Line, wideBall3)).toBe(true);
+    expect(
+      isCommentaryGrounded('1.3 M. Starc to S. Gill: Wide ball. (7/0, 0.2 ov)', wideBall3),
+    ).toBe(false);
+
+    const noBallOver2Ball6: BallCommentaryFact = {
+      seq: 12,
+      innings: 2,
+      over: 2,
+      ball: 6,
+      batter: 'T. Head',
+      bowler: 'J. Bumrah',
+      runs: 5,
+      extras: 1,
+      extraType: 'noball',
+      wicket: false,
+      wicketType: null,
+      score: { runs: 19, wickets: 1, overs: '1.5', runRate: 10.36 },
+    };
+    const noBallLine = buildTemplateCommentary(noBallOver2Ball6);
+    expect(noBallLine).toBe(
+      '1.6 J. Bumrah to T. Head: No-ball! 4 off the bat plus 1 extra. (19/1, 1.5 ov)',
+    );
+    expect(isCommentaryGrounded(noBallLine, noBallOver2Ball6)).toBe(true);
+    expect(
+      isCommentaryGrounded('2.6 J. Bumrah to T. Head: No-ball! (19/1, 1.5 ov)', noBallOver2Ball6),
+    ).toBe(false);
   });
 
   it('rejects ungrounded LLM commentary in adapter and falls back to template', async () => {

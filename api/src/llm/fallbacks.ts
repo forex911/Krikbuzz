@@ -253,8 +253,13 @@ export function checkWordListModeration(text: string): boolean {
   return true;
 }
 
+export function formatCricketBallNotation(over: number, ball: number): string {
+  return `${Math.max(0, over - 1)}.${ball}`;
+}
+
 export function buildTemplateCommentary(fact: BallCommentaryFact): string {
-  const prefix = `${fact.over}.${fact.ball} ${fact.bowler} to ${fact.batter}`;
+  const ballLabel = formatCricketBallNotation(fact.over, fact.ball);
+  const prefix = `${ballLabel} ${fact.bowler} to ${fact.batter}`;
   const scoreSuffix = `(${fact.score.runs}/${fact.score.wickets}, ${fact.score.overs} ov)`;
 
   let action: string;
@@ -313,11 +318,13 @@ export function isCommentaryGrounded(
     return true;
   }
 
+  const completedOvers = Math.max(0, fact.over - 1);
   const allowed = new Set<string>([
     String(fact.innings),
+    String(completedOvers),
     String(fact.over),
     String(fact.ball),
-    `${fact.over}.${fact.ball}`,
+    formatCricketBallNotation(fact.over, fact.ball),
     String(fact.runs),
     String(fact.runs - fact.extras),
     String(fact.extras),

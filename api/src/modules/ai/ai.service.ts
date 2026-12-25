@@ -2,6 +2,7 @@ import { AppError } from '../../http/middleware/errors.js';
 import type { LlmAdapter } from '../../llm/adapter.js';
 import {
   buildTemplateCommentary,
+  formatCricketBallNotation,
   type BallCommentaryFact,
 } from '../../llm/fallbacks.js';
 import type { CommentaryMessage } from '../../realtime/connection.js';
@@ -235,7 +236,8 @@ export function createAiService(deps: {
             return `No wickets have fallen yet in innings ${targetInnings}.`;
           }
           const dismissal = fact.wicketType ?? 'out';
-          return `Last wicket in innings ${targetInnings}: ${fact.batter} (${dismissal}, b ${fact.bowler}) at ${fact.inningsRuns}/${fact.inningsWickets} (${fact.overNo}.${fact.ballNo}).`;
+          const notation = formatCricketBallNotation(fact.overNo, fact.ballNo);
+          return `Last wicket in innings ${targetInnings}: ${fact.batter} (${dismissal}, b ${fact.bowler}) at ${fact.inningsRuns}/${fact.inningsWickets} (${notation}).`;
         }
       }
     },

@@ -86,7 +86,7 @@ describe('Module 7 contract: async commentary, replay with commentary, and groun
           releaseLlm = resolve;
         });
         return {
-          text: `${ball.over}.${ball.ball} ${ball.batter} scores ${ball.runs} (${ball.score.runs}/${ball.score.wickets}).`,
+          text: `${ball.over - 1}.${ball.ball} ${ball.batter} scores ${ball.runs} (${ball.score.runs}/${ball.score.wickets}).`,
           source: 'llm',
         };
       },
