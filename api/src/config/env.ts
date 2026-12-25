@@ -53,6 +53,10 @@ const envSchema = z.object({
       (value) => Buffer.byteLength(value, 'utf8') <= 72,
       'ADMIN_PASSWORD must be at most 72 bytes',
     ),
+  SIMULATOR_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -1,7 +1,7 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** `02-auth` complete locally; awaiting Module 3 (`03-match-data`) approval (`go`)
+- **Active Module:** `03-match-data` complete locally; awaiting Module 4 (`04-realtime`) approval (`go`)
 - **Scope:** Backend only (`api/`, `api/migrations/`, `docker-compose.yml`, `PROGRESS.md`). `web/` is untouched.
 
 ## Completed Modules
@@ -21,8 +21,19 @@
   - Env validation extended with `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`; server startup seeds admin idempotently from env.
 - **Local verification:**
   - `npm run migrate` (`Applied 1 migration(s): 001_create_users.sql`)
-  - `npm run lint` (clean), `npm test` (`32 passed` across 6 test files), `npm run build` (clean).
-  - Live `node dist/server.js`: `POST /api/auth/signup` (`201`, client `role:"admin"` ignored -> `"fan"`), `POST /api/auth/login` (fan `200`, seeded admin `200`, bad password `401`).
+  - `npm run lint`, `npm test` (`32 passed`), `npm run build`, live `/api/auth/signup` (`201`, client `role` ignored) and `/api/auth/login` (`200` fan/admin, `401` invalid).
+
+### Module 3: `03-match-data`
+- **What was built:**
+  - `api/migrations/002_create_matches_and_balls.sql` (`matches`, `balls` with `non_striker`, `innings_runs`, `innings_wickets`, `innings_legal_balls`, wide/no-ball wicket checks, and idempotent `'demo'` match seed).
+  - Updated `ARCHITECTURE.md` (§3 and §12) to document `non_striker` and running innings snapshot columns on `balls`.
+  - `api/src/simulator/engine.ts` (pure cricket rules, wide/no-ball wicket restrictions, 20-over / 10-wicket innings rollover, alternating teams, exact restart state reconstruction) and `loop.ts` (non-overlapping 2.5 s loop with error logging and retry).
+  - `api/src/modules/balls/` (`ball.queue.ts`, `ball.serializer.ts`, `balls.schema.ts`, `balls.repository.ts`, `balls.service.ts` with `onBallCommitted` after-commit hook, `balls.routes.ts`) and `api/src/modules/matches/` (`matches.schema.ts`, `matches.repository.ts`, `matches.service.ts`, `matches.routes.ts`).
+  - Added `SIMULATOR_ENABLED` env config (`true` in `.env.example`, `false` in Vitest).
+- **Local verification:**
+  - `npm run migrate` (`Applied 1 migration(s): 002_create_matches_and_balls.sql`)
+  - `npm run lint` (clean), `npm test` (`45 passed` across 8 test files), `npm run build` (clean).
+  - Live `node dist/server.js`: `GET /api/matches` (`200`), `GET /api/matches/demo` (`200`), `POST /api/matches/demo/simulate` (`403` fan, `201` admin), 2.5 s simulator auto-bowled `seq: 2`, `GET /api/matches/demo/balls?since=0` & `?since=1` (`200`).
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
@@ -31,10 +42,14 @@
 - **Module 2 (`02-auth`):**
   - Confirm `POST https://<render-service>.onrender.com/api/auth/signup` creates a `fan` user and returns a valid token.
   - Confirm `POST https://<render-service>.onrender.com/api/auth/login` succeeds for both the new fan user and the seeded admin account from Render env.
+- **Module 3 (`03-match-data`):**
+  - Confirm `GET https://<render-service>.onrender.com/api/matches` returns `"demo"` advancing over time (`SIMULATOR_ENABLED=true`).
+  - Confirm `GET /api/matches/demo/balls?since=0` returns serialized `"type":"ball"` events and `POST /api/matches/demo/simulate` allows admin (`201`) and rejects fan (`403`).
 
 ## Decisions & Notes
 - **Compose port `5433`:** Local Windows `postgresql-x64-18` occupies port `5432`, so `docker-compose.yml` defaults to `${POSTGRES_PORT:-5433}:5432` and `api/.env.example` uses `localhost:5433`.
 - **Docker CLI context:** On this host, Docker Engine runs under `--context default` (`29.6.2`).
-- **Module 1 `/ws` scope:** Accepts connections without `?match=` validation until Module 4 creates the `matches` table and realtime hub.
+- **Module 1 `/ws` scope:** Accepts connections without `?match=` validation until Module 4 creates the realtime hub.
 - **Module 2 password & JWT rules:** Password hashing uses `bcryptjs` (`BCRYPT_ROUNDS = 10`). Signup passwords (and `ADMIN_PASSWORD`) require minimum 6 characters and maximum 72 UTF-8 bytes (bcrypt's 72-byte limit). JWT uses `jsonwebtoken` pinned to `HS256` on both `sign` and `verify`.
-- **Test data safety:** Contract tests use unique UUID-based emails and clean up only rows they insert; existing dev data is untouched.
+- **Module 3 ball snapshots & serializer:** Each `balls` row persists `non_striker`, `innings_runs`, `innings_wickets`, and `innings_legal_balls` in the commit transaction, allowing exact `?since=` mid-innings scores and exact strike/bowler resume on restart. Both `/balls` and `/simulate` use the WebSocket `"type":"ball"` serializer (`serializeBall`).
+- **Test data safety:** Contract tests use unique UUID-based emails/matches and clean up only rows they insert; existing dev data is untouched.

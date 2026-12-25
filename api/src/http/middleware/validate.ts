@@ -7,9 +7,9 @@ export interface ValidationSchemas<
   TQuery = unknown,
   TParams = unknown,
 > {
-  body?: z.ZodType<TBody>;
-  query?: z.ZodType<TQuery>;
-  params?: z.ZodType<TParams>;
+  body?: z.ZodType<TBody, z.ZodTypeDef, unknown>;
+  query?: z.ZodType<TQuery, z.ZodTypeDef, unknown>;
+  params?: z.ZodType<TParams, z.ZodTypeDef, unknown>;
 }
 
 export interface ValidatedData<

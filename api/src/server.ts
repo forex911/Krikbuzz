@@ -4,7 +4,9 @@ import { getEnv } from './config/env.js';
 import { checkDbHealth, closePool, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
 import { seedAdmin } from './modules/auth/auth.service.js';
+import { createBallsService } from './modules/balls/balls.service.js';
 import { attachTestWebSocket } from './realtime/wsTest.js';
+import { createSimulatorLoop, type SimulatorLoop } from './simulator/loop.js';
 
 async function startServer(): Promise<void> {
   const env = getEnv();
@@ -20,15 +22,26 @@ async function startServer(): Promise<void> {
     throw err;
   }
 
+  const ballsService = createBallsService({ pool });
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     checkDbHealth: () => checkDbHealth(pool),
     db: pool,
     jwtSecret: env.JWT_SECRET,
+    ballsService,
   });
 
   const server = http.createServer(app);
   const wss = attachTestWebSocket(server);
+
+  let simulatorLoop: SimulatorLoop | null = null;
+  if (env.SIMULATOR_ENABLED) {
+    simulatorLoop = createSimulatorLoop({
+      bowlNextBall: (matchId) => ballsService.bowlNextBall(matchId),
+    });
+    simulatorLoop.start();
+  }
 
   server.listen(env.PORT, () => {
     console.log(`Krikbuzz Live API listening on port ${env.PORT}`);
@@ -42,12 +55,18 @@ async function startServer(): Promise<void> {
     shuttingDown = true;
     console.log(`Received ${signal}, shutting down...`);
 
-    wss.close(() => {
-      server.close(async () => {
-        await closePool(pool);
-        process.exit(0);
+    void (async () => {
+      if (simulatorLoop !== null) {
+        await simulatorLoop.stop();
+      }
+      await new Promise<void>((resolve) => {
+        wss.close(() => {
+          server.close(() => resolve());
+        });
       });
-    });
+      await closePool(pool);
+      process.exit(0);
+    })();
 
     setTimeout(() => {
       process.exit(1);

@@ -25,7 +25,7 @@ One Node process: Express (REST) and ws (WebSocket) on one port, a ball simulato
 |---|---|---|
 | users | id, email, password_hash, name, role, created_at | unique lower(email); role in (fan, admin) |
 | matches | id (text), title, team_a, team_b, status, last_seq | |
-| balls | match_id, seq, innings, over_no, ball_no, batter, bowler, runs_bat, extras, extra_type, is_wicket, wicket_type, commentary, created_at | PK (match_id, seq) |
+| balls | match_id, seq, innings, over_no, ball_no, batter, non_striker, bowler, runs_bat, extras, extra_type, is_wicket, wicket_type, innings_runs, innings_wickets, innings_legal_balls, commentary, created_at | PK (match_id, seq) |
 | predictions | user_id, match_id, innings, over_no, bucket, points, created_at | unique (user_id, match_id, innings, over_no) |
 | over_results | match_id, innings, over_no, runs, scored_at | PK (match_id, innings, over_no) |
 | chat_messages | id, match_id, user_id, text, created_at | index (match_id, id) |
@@ -101,7 +101,8 @@ The single process fails first: open sockets and fan-out bandwidth. Then reconne
 
 ## 12. Clarifications
 - Types: user, prediction and chat ids are identity integers; matches.id is text; timestamps are timestamptz; columns are NOT NULL unless optional; foreign keys on user_id and match_id.
-- Values: status is live or finished; bucket is 0-5, 6-10 or 11+; extra_type is null, wide or noball; wicket_type is null, bowled, caught, lbw, runout or stumped.
+- Values: status is live or finished; bucket is 0-5, 6-10 or 11+; extra_type is null, wide or noball; wicket_type is null, bowled, caught, lbw, runout or stumped. On a wide, only runout or stumped wickets are allowed; on a noball, only runout.
+- Ball snapshots: each ball row also stores non_striker, innings_runs, innings_wickets and innings_legal_balls written in the ball transaction so ?since= replays and simulator restarts stay exact without rescanning earlier balls.
 - Ball numbers: ball = legal balls already bowled in the over + 1, so a wide or no-ball shares its number with the re-bowled delivery. After the 6th legal ball of over 7, overs is "7.0".
 - In messages, runs is the total from the delivery and extras is the extra part of it. Prediction buckets use total runs in the over.
 - Teams alternate batting each innings, for as long as the demo loops.

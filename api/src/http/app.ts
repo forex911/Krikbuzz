@@ -2,17 +2,24 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import type { AuthDb } from '../modules/auth/auth.repository.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
+import { createBallsRouter } from '../modules/balls/balls.routes.js';
+import type { BallsService } from '../modules/balls/balls.service.js';
+import type { MatchesDb } from '../modules/matches/matches.repository.js';
+import { createMatchesRouter } from '../modules/matches/matches.routes.js';
+import { createRequireAuth } from './middleware/auth.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errors.js';
 
 export interface AppDependencies {
   webOrigin: string;
   checkDbHealth: () => Promise<void>;
-  db: AuthDb;
+  db: AuthDb & MatchesDb;
   jwtSecret: string;
+  ballsService: BallsService;
 }
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
+  const requireAuth = createRequireAuth(deps.jwtSecret);
 
   app.disable('x-powered-by');
   app.use(
@@ -38,6 +45,11 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   app.use('/api/auth', createAuthRouter({ db: deps.db, jwtSecret: deps.jwtSecret }));
+  app.use('/api/matches', createMatchesRouter({ db: deps.db }));
+  app.use(
+    '/api/matches',
+    createBallsRouter({ ballsService: deps.ballsService, requireAuth }),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

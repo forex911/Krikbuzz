@@ -9,14 +9,16 @@ describe('parseEnv', () => {
     JWT_SECRET: 'test-jwt-secret-at-least-16-chars',
     ADMIN_EMAIL: 'Admin@Krikbuzz.Local',
     ADMIN_PASSWORD: 'admin-password-123',
+    SIMULATOR_ENABLED: 'true',
   };
 
-  it('parses valid Module 2 environment variables and normalizes WEB_ORIGIN and ADMIN_EMAIL', () => {
+  it('parses valid Module 3 environment variables and normalizes WEB_ORIGIN and ADMIN_EMAIL', () => {
     const env = parseEnv({
       ...validEnv,
       PORT: '8080',
       DATABASE_URL: 'postgresql://user:pass@db.neon.tech/neondb?sslmode=require',
       WEB_ORIGIN: 'https://krikbuzz.example.com/',
+      SIMULATOR_ENABLED: 'false',
     });
     expect(env).toEqual({
       PORT: 8080,
@@ -25,6 +27,7 @@ describe('parseEnv', () => {
       JWT_SECRET: 'test-jwt-secret-at-least-16-chars',
       ADMIN_EMAIL: 'admin@krikbuzz.local',
       ADMIN_PASSWORD: 'admin-password-123',
+      SIMULATOR_ENABLED: false,
     });
   });
 

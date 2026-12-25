@@ -9,6 +9,7 @@ import { WebSocket } from 'ws';
 import { runMigrations } from '../../src/db/migrate.js';
 import { checkDbHealth, closePool, createPool, type DbPool } from '../../src/db/pool.js';
 import { createApp } from '../../src/http/app.js';
+import { createBallsService } from '../../src/modules/balls/balls.service.js';
 import { attachTestWebSocket } from '../../src/realtime/wsTest.js';
 
 describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => {
@@ -31,6 +32,7 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
       checkDbHealth: () => checkDbHealth(pool),
       db: pool,
       jwtSecret,
+      ballsService: createBallsService({ pool }),
     });
 
     const res = await request(app).get('/api/health');
@@ -46,6 +48,7 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
       },
       db: pool,
       jwtSecret,
+      ballsService: createBallsService({ pool }),
     });
 
     const res = await request(app).get('/api/health');
@@ -80,6 +83,7 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
       checkDbHealth: () => checkDbHealth(pool),
       db: pool,
       jwtSecret,
+      ballsService: createBallsService({ pool }),
     });
     const server = http.createServer(app);
     const wss = attachTestWebSocket(server);
