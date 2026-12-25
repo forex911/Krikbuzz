@@ -24,7 +24,7 @@ export interface BallCommittedEvent {
   overNo: number;
 }
 
-export type BallCommittedHook = (event: BallCommittedEvent) => void | Promise<void>;
+export type BallCommittedHook = (event: BallCommittedEvent) => void;
 
 export interface BallsService {
   listBallsSince(matchId: string, sinceSeq: number): Promise<BallMessage[]>;
@@ -115,10 +115,10 @@ export function createBallsService(deps: {
           client.release();
         }
 
-        // Run after-commit hooks inside the serial queue slot so downstream broadcasts keep seq order.
+        // Run after-commit hooks synchronously inside the serial queue slot so broadcasts stay in strict seq order.
         for (const hook of afterCommitHooks) {
           try {
-            await hook(committedEvent);
+            hook(committedEvent);
           } catch (err) {
             console.error('After-commit ball hook failed:', err);
           }

@@ -10,16 +10,17 @@ import { runMigrations } from '../../src/db/migrate.js';
 import { checkDbHealth, closePool, createPool, type DbPool } from '../../src/db/pool.js';
 import { createApp } from '../../src/http/app.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
-import { attachTestWebSocket } from '../../src/realtime/wsTest.js';
+import { createRealtimeHub } from '../../src/realtime/hub.js';
 
-describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => {
+describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integration', () => {
   const databaseUrl =
     process.env['DATABASE_URL'] ?? 'postgres://krikbuzz:krikbuzz@localhost:5433/krikbuzz';
   const jwtSecret = 'test-jwt-secret-at-least-16-chars';
   let pool: DbPool;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     pool = createPool(databaseUrl);
+    await runMigrations(pool);
   });
 
   afterAll(async () => {
@@ -77,7 +78,7 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
     }
   });
 
-  it('live WebSocket connects at /ws and receives initial connected message', async () => {
+  it('live WebSocket connects at /ws?matchId=demo and rejects unknown matches with 1008', async () => {
     const app = createApp({
       webOrigin: 'http://localhost:3000',
       checkDbHealth: () => checkDbHealth(pool),
@@ -86,7 +87,7 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
       ballsService: createBallsService({ pool }),
     });
     const server = http.createServer(app);
-    const wss = attachTestWebSocket(server);
+    const hub = createRealtimeHub({ server, db: pool });
 
     await new Promise<void>((resolve) => {
       server.listen(0, '127.0.0.1', () => resolve());
@@ -98,22 +99,26 @@ describe('Module 1 contract: /api/health, /ws, and Postgres integration', () => 
         throw new Error('Expected numeric server port');
       }
 
-      const firstMessage = await new Promise<string>((resolve, reject) => {
-        const ws = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
-        ws.once('message', (data) => {
-          const text = data.toString();
+      const connected = await new Promise<boolean>((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${address.port}/ws?matchId=demo&since=0`);
+        ws.once('open', () => {
           ws.close();
-          resolve(text);
+          resolve(true);
         });
         ws.once('error', reject);
       });
+      expect(connected).toBe(true);
 
-      expect(JSON.parse(firstMessage)).toEqual({ type: 'connected' });
+      const closeCode = await new Promise<number>((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${address.port}/ws?matchId=unknown-match`);
+        ws.once('close', (code) => resolve(code));
+        ws.once('error', reject);
+      });
+      expect(closeCode).toBe(1008);
     } finally {
+      await hub.close();
       await new Promise<void>((resolve) => {
-        wss.close(() => {
-          server.close(() => resolve());
-        });
+        server.close(() => resolve());
       });
     }
   });

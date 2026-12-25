@@ -9,8 +9,9 @@
     "start": "node dist/server.js",
     "migrate": "tsx src/db/migrate.ts",
     "migrate:dist": "node dist/db/migrate.js",
+    "loadtest": "tsx scripts/loadtest.ts",
     "test": "vitest run",
-    "lint": "eslint src tests"
+    "lint": "eslint src tests scripts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

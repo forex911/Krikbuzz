@@ -20,6 +20,7 @@ export interface BallMessage {
   extras: number;
   extraType: ExtraType;
   wicket: boolean;
+  createdAt: string;
   score: BallScore;
 }
 
@@ -83,6 +84,7 @@ export function serializeBall(record: BallRecord): BallMessage {
     extras: record.extras,
     extraType: record.extraType,
     wicket: record.isWicket,
+    createdAt: record.createdAt.toISOString(),
     score: buildScore(
       record.inningsRuns,
       record.inningsWickets,

@@ -50,7 +50,7 @@ Each match has one serial queue, shared by the simulator and /simulate, so balls
 Message types: ball, commentary, chat, leaderboard. Only ball messages use "type":"ball".
 
     {"type":"ball","seq":42,"innings":1,"over":7,"ball":3,"batter":"","bowler":"",
-     "runs":4,"extras":0,"extraType":null,"wicket":false,
+     "runs":4,"extras":0,"extraType":null,"wicket":false,"createdAt":"2026-12-25T00:00:00.000Z",
      "score":{"runs":61,"wickets":2,"overs":"6.3","runRate":9.38}}
 
 Replay on connect:
@@ -106,7 +106,7 @@ The single process fails first: open sockets and fan-out bandwidth. Then reconne
 - Ball numbers: ball = legal balls already bowled in the over + 1, so a wide or no-ball shares its number with the re-bowled delivery. After the 6th legal ball of over 7, overs is "7.0".
 - In messages, runs is the total from the delivery and extras is the extra part of it. Prediction buckets use total runs in the over.
 - Teams alternate batting each innings, for as long as the demo loops.
-- WebSocket needs no auth; the match comes from the query. An unknown match closes with code 1008.
+- WebSocket needs no auth; the match comes from the query. An unknown match closes with code 1008. Slow clients close with code 1013; failed replay queries close that socket with code 1011.
 - Replay is sent in batches of 200, waiting for each to flush. The 1 MB limit applies to live sending.
 - Other messages: {"type":"commentary","ballSeq","text"}, {"type":"chat","message":{id,name,text,createdAt}}, {"type":"leaderboard","entries":[{name,points}]}.
 - Each module adds its own migrations. Module 1 adds only the runner.

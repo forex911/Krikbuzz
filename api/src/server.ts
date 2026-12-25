@@ -5,7 +5,7 @@ import { checkDbHealth, closePool, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
 import { seedAdmin } from './modules/auth/auth.service.js';
 import { createBallsService } from './modules/balls/balls.service.js';
-import { attachTestWebSocket } from './realtime/wsTest.js';
+import { createRealtimeHub } from './realtime/hub.js';
 import { createSimulatorLoop, type SimulatorLoop } from './simulator/loop.js';
 
 async function startServer(): Promise<void> {
@@ -33,7 +33,11 @@ async function startServer(): Promise<void> {
   });
 
   const server = http.createServer(app);
-  const wss = attachTestWebSocket(server);
+  const hub = createRealtimeHub({ server, db: pool });
+
+  ballsService.onBallCommitted(({ matchId, ball }) => {
+    hub.broadcast(matchId, ball);
+  });
 
   let simulatorLoop: SimulatorLoop | null = null;
   if (env.SIMULATOR_ENABLED) {
@@ -59,10 +63,9 @@ async function startServer(): Promise<void> {
       if (simulatorLoop !== null) {
         await simulatorLoop.stop();
       }
+      await hub.close();
       await new Promise<void>((resolve) => {
-        wss.close(() => {
-          server.close(() => resolve());
-        });
+        server.close(() => resolve());
       });
       await closePool(pool);
       process.exit(0);

@@ -67,6 +67,25 @@ export async function getBallsSince(
   return result.rows;
 }
 
+export async function getBallsSinceBatch(
+  db: BallsQueryable,
+  matchId: string,
+  sinceSeq: number,
+  limit: number,
+): Promise<BallRecord[]> {
+  const result = await db.query<BallRecord>(
+    `
+    SELECT ${BALL_SELECT_COLUMNS}
+    FROM balls
+    WHERE match_id = $1 AND seq > $2
+    ORDER BY seq ASC
+    LIMIT $3
+    `,
+    [matchId, sinceSeq, limit],
+  );
+  return result.rows;
+}
+
 export async function lockMatchForUpdate(
   client: BallsQueryable,
   matchId: string,
