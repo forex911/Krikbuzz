@@ -8,6 +8,7 @@ import {
 import type { StoredPrediction } from '@/lib/storage';
 import type {
   BallMessage,
+  ConnectionStatus,
   LeaderboardEntry,
   OpenOver,
   PredictionBucket,
@@ -17,6 +18,7 @@ import type {
 interface PredictPanelProps {
   openOver: OpenOver;
   ballsNewestFirst: readonly BallMessage[];
+  connectionStatus?: ConnectionStatus;
   user: PublicUser | null;
   selectedBucket: PredictionBucket;
   onSelectBucket: (bucket: PredictionBucket) => void;
@@ -54,13 +56,14 @@ const LIFECYCLE_BADGE: Record<
   },
   not_played: {
     label: 'Not played',
-    className: 'border-[#475569] bg-[#131C2B] text-[#94A3B8]',
+    className: 'border-[#475569] bg-[#131C2B] text-[#CBD5E1]',
   },
 };
 
 export function PredictPanel({
   openOver,
   ballsNewestFirst,
+  connectionStatus,
   user,
   selectedBucket,
   onSelectBucket,
@@ -92,43 +95,54 @@ export function PredictPanel({
   );
 
   return (
-    <div className="space-y-4">
-      {/* Compact fan session bar */}
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2">
-        {user ? (
-          <>
-            <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
-              Playing as{' '}
-              <span className="font-semibold text-[var(--text-primary)]">
-                {user.name}
-              </span>
-            </p>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            >
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Sign in when ready to lock a pick.
-            </p>
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="shrink-0 rounded-md border border-[var(--accent)]/60 bg-[#0B2531] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"
-            >
-              Sign in
-            </button>
-          </>
-        )}
-      </div>
-
+    <div className="space-y-3">
       {/* Current Open Over Prediction Card */}
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-3.5">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2.5">
+          {user ? (
+            <>
+              <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
+                Playing as{' '}
+                <span className="font-semibold text-[var(--text-primary)]">
+                  {user.name}
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={onLogout}
+                className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[#E2E8F0] hover:text-[var(--text-primary)]"
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Sign in when ready to lock a pick.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="shrink-0 rounded-md border border-[var(--accent)]/60 bg-[#0B2531] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"
+              >
+                Sign in
+              </button>
+            </>
+          )}
+        </div>
+
+        {(connectionStatus === 'offline' ||
+          connectionStatus === 'reconnecting') && (
+          <p
+            role="status"
+            className="mb-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-1.5 text-[11px] text-[#E2E8F0]"
+          >
+            {connectionStatus === 'offline'
+              ? 'Browser offline — predictions resume once connected.'
+              : 'Reconnecting to live stream — over updates will sync shortly.'}
+          </p>
+        )}
+
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-[var(--text-primary)]">
@@ -184,7 +198,7 @@ export function PredictPanel({
               <legend className="sr-only">
                 Select predicted runs bucket for over {openOver.overNo}
               </legend>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                 {BUCKETS.map((bucket) => {
                   const active = selectedBucket === bucket;
                   return (
@@ -193,10 +207,10 @@ export function PredictPanel({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onSelectBucket(bucket)}
-                      className={`rounded-lg border px-2 py-2.5 text-center text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                      className={`rounded-lg border px-1.5 py-2.5 text-center text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60 sm:px-2 sm:text-xs ${
                         active
                           ? 'border-[var(--accent)] bg-[#0D2C3A] text-[var(--text-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[#CBD5E1] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {bucket} runs
@@ -273,11 +287,11 @@ export function PredictPanel({
         </div>
 
         {leaderboardLoading ? (
-          <div className="mt-2.5 space-y-2">
+          <div aria-busy="true" aria-label="Loading leaderboard" className="mt-2.5 space-y-2">
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-7 animate-pulse rounded bg-[var(--bg-elevated)]"
+                className="h-7 animate-pulse rounded bg-[var(--bg-elevated)] motion-reduce:animate-none"
               />
             ))}
           </div>

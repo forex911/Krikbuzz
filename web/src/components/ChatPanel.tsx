@@ -6,13 +6,18 @@ import {
   formatClockTime,
   isNearChatBottom,
 } from '@/lib/chatStore';
-import type { PublicChatMessage, PublicUser } from '@/lib/types';
+import type {
+  ConnectionStatus,
+  PublicChatMessage,
+  PublicUser,
+} from '@/lib/types';
 
 interface ChatPanelProps {
   messages: readonly PublicChatMessage[];
   loading: boolean;
   loadError: string | null;
   onRetryLoad: () => void;
+  connectionStatus?: ConnectionStatus;
   user: PublicUser | null;
   draft: string;
   onDraftChange: (next: string) => void;
@@ -29,6 +34,7 @@ export function ChatPanel({
   loading,
   loadError,
   onRetryLoad,
+  connectionStatus,
   user,
   draft,
   onDraftChange,
@@ -84,9 +90,11 @@ export function ChatPanel({
   const overLimit = trimmedLength > CHAT_MAX_CHARS;
 
   return (
-    <div className="space-y-3">
-      {/* Compact fan session bar */}
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2">
+    <section
+      aria-label="Live fan chat"
+      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-3.5"
+    >
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2.5">
         {user ? (
           <>
             <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
@@ -98,7 +106,7 @@ export function ChatPanel({
             <button
               type="button"
               onClick={onLogout}
-              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[#E2E8F0] hover:text-[var(--text-primary)]"
             >
               Sign out
             </button>
@@ -119,29 +127,41 @@ export function ChatPanel({
         )}
       </div>
 
-      <section
-        aria-label="Live fan chat"
-        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[var(--text-primary)]">
-            Fan Chat
-          </h2>
-          <span className="text-[11px] text-[var(--text-secondary)]">
-            Moderated · 5 / 10s
-          </span>
-        </div>
+      {(connectionStatus === 'offline' ||
+        connectionStatus === 'reconnecting') && (
+        <p
+          role="status"
+          className="mb-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-1.5 text-[11px] text-[#E2E8F0]"
+        >
+          {connectionStatus === 'offline'
+            ? 'Browser offline — new messages will sync when reconnected.'
+            : 'Reconnecting — missed chat messages will refresh on reconnect.'}
+        </p>
+      )}
 
-        <div className="relative mt-3">
-          {loading ? (
-            <div className="space-y-2 py-2" aria-label="Loading chat messages">
-              {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="h-11 animate-pulse rounded-lg bg-[var(--bg-elevated)]"
-                />
-              ))}
-            </div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+          Fan Chat
+        </h2>
+        <span className="text-[11px] text-[var(--text-secondary)]">
+          Moderated · 5 / 10s
+        </span>
+      </div>
+
+      <div className="relative mt-3">
+        {loading ? (
+          <div
+            aria-busy="true"
+            aria-label="Loading chat messages"
+            className="space-y-2 py-2"
+          >
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="h-11 animate-pulse rounded-lg bg-[var(--bg-elevated)] motion-reduce:animate-none"
+              />
+            ))}
+          </div>
           ) : loadError && messages.length === 0 ? (
             <div className="rounded-lg border border-[#475569] bg-[#131C2B] p-4 text-center text-xs">
               <p className="text-[var(--text-primary)]">{loadError}</p>
@@ -246,7 +266,7 @@ export function ChatPanel({
             <button
               type="submit"
               disabled={isSending || overLimit}
-              className="shrink-0 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-bold text-[var(--accent-ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="shrink-0 rounded-lg bg-[var(--accent)] px-2.5 py-2 text-xs font-bold text-[var(--accent-ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
             >
               {isSending
                 ? 'Sending…'
@@ -267,6 +287,5 @@ export function ChatPanel({
           )}
         </form>
       </section>
-    </div>
   );
 }

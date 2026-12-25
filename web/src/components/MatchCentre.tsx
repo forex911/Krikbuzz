@@ -836,6 +836,13 @@ export function MatchCentre() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-[var(--accent)] focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-[var(--accent-ink)] focus:not-sr-only"
+      >
+        Skip to match content
+      </a>
+
       {/* Sticky header: compact scoreboard + mobile tab bar */}
       <div className="sticky top-0 z-30 bg-[var(--bg-surface)]">
         <div className="mx-auto max-w-6xl">
@@ -887,8 +894,12 @@ export function MatchCentre() {
         </div>
       </div>
 
-      {/* Main layout: single column on 360px mobile, two columns on desktop */}
-      <main className="mx-auto max-w-6xl px-3 py-3 sm:px-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:py-5">
+      {/* Main layout: single column on 320/360px mobile, two columns on desktop */}
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-6xl px-2.5 py-3 outline-none sm:px-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:py-5"
+      >
         <div
           id="mobile-panel-feed"
           role="tabpanel"
@@ -919,6 +930,7 @@ export function MatchCentre() {
               <PredictPanel
                 openOver={currentOpenOver}
                 ballsNewestFirst={allBallsNewestFirst}
+                connectionStatus={connectionStatus}
                 user={authSession?.user ?? null}
                 selectedBucket={selectedBucket}
                 onSelectBucket={(bucket) => {
@@ -946,6 +958,7 @@ export function MatchCentre() {
                 loading={chatLoading}
                 loadError={chatLoadError}
                 onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
+                connectionStatus={connectionStatus}
                 user={authSession?.user ?? null}
                 draft={chatDraft}
                 onDraftChange={(next) => {
@@ -962,6 +975,7 @@ export function MatchCentre() {
             )}
             {mobileTab === 'ask' && (
               <AskPanel
+                connectionStatus={connectionStatus}
                 user={authSession?.user ?? null}
                 draft={askDraft}
                 onDraftChange={(next) => {
@@ -1032,6 +1046,7 @@ export function MatchCentre() {
                 <PredictPanel
                   openOver={currentOpenOver}
                   ballsNewestFirst={allBallsNewestFirst}
+                  connectionStatus={connectionStatus}
                   user={authSession?.user ?? null}
                   selectedBucket={selectedBucket}
                   onSelectBucket={(bucket) => {
@@ -1059,6 +1074,7 @@ export function MatchCentre() {
                   loading={chatLoading}
                   loadError={chatLoadError}
                   onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
+                  connectionStatus={connectionStatus}
                   user={authSession?.user ?? null}
                   draft={chatDraft}
                   onDraftChange={(next) => {
@@ -1075,6 +1091,7 @@ export function MatchCentre() {
               )}
               {sideTab === 'ask' && (
                 <AskPanel
+                  connectionStatus={connectionStatus}
                   user={authSession?.user ?? null}
                   draft={askDraft}
                   onDraftChange={(next) => {

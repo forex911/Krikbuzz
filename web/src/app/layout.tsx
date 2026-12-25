@@ -21,8 +21,12 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Krikbuzz Live — Night Match Broadcast',
-  description: 'Mobile-first real-time cricket match centre with predictions, fan chat, and grounded AI.',
+  title: 'Krikbuzz Live — Match Centre',
+  description:
+    'Mobile-first real-time cricket match centre with live ball-by-ball updates, over predictions, fan chat, and grounded Q&A.',
+  icons: {
+    icon: '/icon.svg',
+  },
 };
 
 export default function RootLayout({

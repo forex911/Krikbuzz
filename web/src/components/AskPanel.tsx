@@ -6,9 +6,10 @@ import {
   formatClockTime,
   type AskQaEntry,
 } from '@/lib/chatStore';
-import type { PublicUser } from '@/lib/types';
+import type { ConnectionStatus, PublicUser } from '@/lib/types';
 
 interface AskPanelProps {
+  connectionStatus?: ConnectionStatus;
   user: PublicUser | null;
   draft: string;
   onDraftChange: (next: string) => void;
@@ -29,6 +30,7 @@ const SUGGESTED_QUESTIONS: readonly { label: string; question: string }[] = [
 ];
 
 export function AskPanel({
+  connectionStatus,
   user,
   draft,
   onDraftChange,
@@ -52,9 +54,11 @@ export function AskPanel({
   const overLimit = trimmedLength > ASK_MAX_CHARS;
 
   return (
-    <div className="space-y-3">
-      {/* Compact fan session bar */}
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2">
+    <section
+      aria-label="Ask the match"
+      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-3.5"
+    >
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2.5">
         {user ? (
           <>
             <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
@@ -66,7 +70,7 @@ export function AskPanel({
             <button
               type="button"
               onClick={onLogout}
-              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[#E2E8F0] hover:text-[var(--text-primary)]"
             >
               Sign out
             </button>
@@ -87,46 +91,49 @@ export function AskPanel({
         )}
       </div>
 
-      <section
-        aria-label="Ask the match"
-        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">
-              Ask the Match
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Grounded strictly in recorded deliveries — no invented stats.
-            </p>
-          </div>
-          <span className="rounded-full border border-[var(--accent)]/50 bg-[#0B2531] px-2 py-0.5 text-[10px] font-bold tracking-wider text-[var(--accent)] uppercase">
-            Grounded
-          </span>
-        </div>
+      {(connectionStatus === 'offline' ||
+        connectionStatus === 'reconnecting') && (
+        <p
+          role="status"
+          className="mb-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-1.5 text-[11px] text-[#E2E8F0]"
+        >
+          {connectionStatus === 'offline'
+            ? 'Browser offline — questions require connection to match stats.'
+            : 'Reconnecting to live stream — recent ball stats may update shortly.'}
+        </p>
+      )}
 
-        {/* Suggested questions */}
-        <div className="mt-3">
-          <p className="text-[11px] font-bold tracking-wider text-[var(--text-secondary)] uppercase">
-            Suggested questions
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {SUGGESTED_QUESTIONS.map((item) => (
-              <button
-                key={item.question}
-                type="button"
-                disabled={isAsking}
-                onClick={() => {
-                  onDraftChange(item.question);
-                  onAskQuestion(item.question);
-                }}
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/70 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {item.question}
-              </button>
-            ))}
-          </div>
+      <div>
+        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+          Ask the Match
+        </h2>
+        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+          Grounded strictly in recorded deliveries — no invented stats.
+        </p>
+      </div>
+
+      {/* Suggested questions */}
+      <div className="mt-3">
+        <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+          Suggested questions
+        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {SUGGESTED_QUESTIONS.map((item) => (
+            <button
+              key={item.question}
+              type="button"
+              disabled={isAsking}
+              onClick={() => {
+                onDraftChange(item.question);
+                onAskQuestion(item.question);
+              }}
+              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-left text-[11px] font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/70 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {item.question}
+            </button>
+          ))}
         </div>
+      </div>
 
         {noticeMessage && (
           <p
@@ -164,7 +171,7 @@ export function AskPanel({
             <button
               type="submit"
               disabled={isAsking || overLimit}
-              className="shrink-0 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-bold text-[var(--accent-ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="shrink-0 rounded-lg bg-[var(--accent)] px-2.5 py-2 text-xs font-bold text-[var(--accent-ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
             >
               {isAsking ? 'Asking…' : user ? 'Ask' : 'Sign in & Ask'}
             </button>
@@ -222,6 +229,5 @@ export function AskPanel({
           )}
         </div>
       </section>
-    </div>
   );
 }

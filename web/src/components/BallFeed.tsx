@@ -78,11 +78,11 @@ export function BallFeed({
       </div>
 
       {isLoading ? (
-        <div aria-busy="true" className="space-y-2">
+        <div aria-busy="true" aria-label="Loading match deliveries" className="space-y-2">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-24 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
+              className="h-22 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 motion-reduce:animate-none"
             />
           ))}
         </div>
@@ -115,18 +115,25 @@ export function BallFeed({
           </p>
         </div>
       ) : (
-        <ol data-testid="ball-feed-list" className="space-y-2">
+        <ol
+          data-testid="ball-feed-list"
+          className="divide-y divide-[var(--border-subtle)]/65 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        >
           {balls.map((ball, index) => {
             const notation = formatCricketBallNotation(ball.over, ball.ball);
+            const rowAccent = ball.wicket
+              ? 'border-l-[3px] border-l-[var(--wicket-bg)] bg-[#1A0E16]'
+              : ball.runs === 6 && ball.extraType === null
+                ? 'border-l-[3px] border-l-[var(--six-bg)] bg-[#161513]/70'
+                : ball.runs === 4 && ball.extraType === null
+                  ? 'border-l-[3px] border-l-[var(--four-border)] bg-[#0C1C1C]/70'
+                  : 'border-l-[3px] border-l-transparent';
+
             return (
               <li
                 key={ball.seq}
                 data-seq={ball.seq}
-                className={`rounded-xl border p-3 ${
-                  ball.wicket
-                    ? 'border-[var(--wicket-border)]/70 bg-[#1B0E17]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
-                }`}
+                className={`px-3 py-2.5 sm:px-3.5 ${rowAccent}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
@@ -140,12 +147,12 @@ export function BallFeed({
                   </span>
                 </div>
 
-                <p className="mt-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                  {ball.bowler} to {ball.batter}
+                <p className="mt-1.5 text-[13px] leading-snug text-[#F1F5F9]">
+                  {ball.commentary ?? 'Commentary incoming…'}
                 </p>
 
-                <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {ball.commentary ?? 'Commentary incoming…'}
+                <p className="mt-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                  {ball.bowler} to {ball.batter}
                 </p>
               </li>
             );

@@ -1,8 +1,8 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** Module 8 (`08-ui`) Step 4 complete locally; awaiting `"next"` for Step 5
-- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–4 built). `api/` was not modified during `web/` work.
+- **Active Module:** Module 8 (`08-ui`) complete locally (Steps 1–5); live deploy verification pending
+- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–5 built). `api/` was not modified during `web/` work; `design-taste-frontend` (`taste-skill`) installed in `.agents/skills/taste-skill` (kept untracked).
 
 ## Completed Modules
 ### Module 1: `01-setup`
@@ -96,6 +96,19 @@
 - **Local verification:**
   - `npm run lint`, `npm test` (`18 passed` across 4 test files), `npx tsc --noEmit`, `npm run build` (clean).
   - Live `360 x 640` Chrome verification against local `api/`: public signed-out chat -> signup (`ChatFan_powun`) -> clean slang posted once (`POST` + WS deduped, `matchingCount: 1`) -> `422` moderation block kept draft -> `429` rate limit (5/10s) kept draft -> Ask suggested score chip (`Innings 2 score: 55/3 in 5.1 overs`) & out-of-scope question rendered grounded refusal normally (`hasErrorAlert: false`) -> tampered-token `401` cleared session, re-login preserved draft without auto-sending (`postChatRequestsAfterRelogin: 0`) -> offline/online reconnect triggered both `GET /chat` and `GET /leaderboard` (`scrollWidth: 360`, `0` console/runtime errors).
+
+### Module 8 (`08-ui`) — Step 5: States, Accessibility & Night Broadcast Polish
+- **What was built:**
+  - Installed `design-taste-frontend` (`taste-skill` v2.6) into `.agents/skills/taste-skill`.
+  - Added original geometric vector favicon [web/src/app/icon.svg](file:///d:/projects/Krikbuzz%20Live/web/src/app/icon.svg) (`#070B12` + `#22D3EE`, zero team logos), semantic `<h1>` in `Scoreboard.tsx`, page title & meta description in `layout.tsx`, and `"Skip to match content"` landmark skip link in `MatchCentre.tsx`.
+  - Refined UI art direction without changing API paths or contracts: stadium-floodlight top accent + `min-h-8` `This Over` container in `Scoreboard.tsx` (eliminating initial header CLS shift), unified editorial broadcast timeline in `BallFeed.tsx` with semantic `4`/`6`/`W` left borders, integrated compact session strips inside `PredictPanel.tsx`, `ChatPanel.tsx`, and `AskPanel.tsx` (eliminating stacked box clutter and extra pill badges), and propagated `connectionStatus` offline/reconnecting notices across all interactive tabs.
+  - Added `Tab` / `Shift+Tab` keyboard focus trapping and automatic trigger focus return in `AuthModal.tsx`, hardened `@media (prefers-reduced-motion: reduce)` and `motion-reduce:animate-none` across animations/skeletons, and darkened `--wicket-bg` (`#be123c`) + `Not played` text (`#cbd5e1`) so every UI pair clears WCAG AA `4.5:1`.
+  - Added `web/tests/polish.test.ts` testing WCAG AA token contrast ratios, `globals.css` reduced-motion guards, metadata/`icon.svg`, loading/empty/error/offline/reconnecting component renders, and Ask refusal card visibility.
+- **Local verification:**
+  - `npm run lint`, `npm test` (`23 passed` across 5 test files), `npx tsc --noEmit`, `npm run build` (clean, static `/`, `/_not-found`, `/icon.svg`).
+  - Forced state verification in headless Chrome: loading skeletons (`aria-busy="true"`), API error + Retry recovery, empty `Chat` / `Leaderboard` / `Ask`, `OFFLINE` banner/badge + recovery, and `RECONNECTING` banner/badge (via API stop & restart recovery).
+  - Keyboard-only walkthrough (`Tab`, `Shift+Tab`, `ArrowRight`, `Enter`, `Escape`) verified dialog focus trapping (`10` forward Tabs + `3` Shift+Tabs strictly inside `[role="dialog"]`), focus return to trigger button on `Escape`, keyboard signup, predict, chat, and Ask.
+  - Verified `prefers-reduced-motion: reduce` (`animDur: 1e-06s`), `/icon.svg` (`200`), zero horizontal overflow across `320`, `360`, `768`, and `1280` px (`overflowPx: 0`), and Lighthouse mobile audit (`performance: 90`, `accessibility: 100`, `best-practices: 100`, `seo: 100`, `CLS: 0.089`, `LCP: 3.1 s`, `TBT: 150 ms`).
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**

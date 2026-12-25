@@ -16,8 +16,8 @@
   --four-text: #6ee7b7;
   --six-bg: #f59e0b;
   --six-ink: #170f02;
-  /* Wicket red strictly for wickets only */
-  --wicket-bg: #e11d48;
+  /* Wicket red strictly for wickets only (AA contrast >= 4.5:1 with wicket-text) */
+  --wicket-bg: #be123c;
   --wicket-border: #fb7185;
   --wicket-text: #fff1f2;
 }
@@ -43,6 +43,17 @@
 *:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

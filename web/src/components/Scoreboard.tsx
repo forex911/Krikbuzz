@@ -38,8 +38,8 @@ const STATUS_DISPLAY: Record<
   },
   offline: {
     label: 'OFFLINE',
-    badgeClass: 'border-[#475569] bg-[#141D2B] text-[#CBD5E1]',
-    dotClass: 'bg-[#64748B]',
+    badgeClass: 'border-[#64748B] bg-[#141D2B] text-[#E2E8F0]',
+    dotClass: 'bg-[#94A3B8]',
   },
 };
 
@@ -89,13 +89,13 @@ export function Scoreboard({
   }, [thisOverBalls.length]);
 
   return (
-    <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
-      <div className="px-3 py-2 sm:px-4">
+    <header className="border-t-2 border-b border-t-[var(--accent)] border-b-[var(--border-subtle)] bg-gradient-to-br from-[#101C2E] via-[var(--bg-surface)] to-[#09101B]">
+      <div className="px-2.5 py-2 sm:px-4">
         {/* Row 1: Compact broadcast identity & live connection status */}
         <div className="flex items-center justify-between gap-2">
-          <span className="font-display shrink-0 text-sm font-extrabold tracking-wider whitespace-nowrap text-[var(--text-primary)] uppercase">
+          <h1 className="font-display shrink-0 text-sm font-extrabold tracking-wider whitespace-nowrap text-[var(--text-primary)] uppercase">
             Krikbuzz Live
-          </span>
+          </h1>
           <span
             role="status"
             data-testid="connection-status"
@@ -110,40 +110,40 @@ export function Scoreboard({
         </div>
 
         {/* Row 2: Compact match strip + condensed tabular score */}
-        <div className="mt-1.5 flex items-end justify-between gap-3">
+        <div className="mt-1.5 flex items-end justify-between gap-2 sm:gap-3">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-[var(--text-secondary)]">
+            <p className="truncate text-[11px] font-medium text-[var(--text-secondary)] sm:text-xs">
               {match
                 ? match.title
                 : isLoading
                   ? 'Loading match centre…'
                   : 'Demo Match'}
             </p>
-            <div className="mt-0.5 flex items-center gap-2">
-              <span className="font-display text-lg font-bold tracking-wide text-[var(--text-primary)]">
+            <div className="mt-0.5 flex items-center gap-1.5 sm:gap-2">
+              <span className="font-display text-base font-bold tracking-wide text-[var(--text-primary)] sm:text-lg">
                 {batting}
               </span>
               <span className="text-xs text-[var(--text-secondary)]">vs</span>
-              <span className="font-display text-base font-semibold tracking-wide text-[var(--text-secondary)]">
+              <span className="font-display text-sm font-semibold tracking-wide text-[var(--text-secondary)] sm:text-base">
                 {bowling}
               </span>
-              <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] uppercase">
+              <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[#CBD5E1] uppercase">
                 Inn {activeInnings}
               </span>
             </div>
           </div>
 
           <div className="shrink-0 text-right">
-            <div className="flex items-baseline justify-end gap-2">
+            <div className="flex items-baseline justify-end gap-1.5 sm:gap-2">
               <span
                 data-testid="scoreboard-runs"
-                className="font-display tabular-score text-4xl leading-none font-extrabold tracking-tight text-[var(--text-primary)]"
+                className="font-display tabular-score text-3xl leading-none font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl"
               >
                 {score.runs}/{score.wickets}
               </span>
               <span
                 data-testid="scoreboard-overs"
-                className="font-mono-code tabular-score text-sm font-semibold text-[var(--text-secondary)]"
+                className="font-mono-code tabular-score text-xs font-semibold text-[var(--text-secondary)] sm:text-sm"
               >
                 {score.overs} ov
               </span>
@@ -170,7 +170,7 @@ export function Scoreboard({
             ref={overStripRef}
             data-testid="this-over-strip"
             aria-label="Current over deliveries"
-            className="flex min-w-0 max-w-full flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
+            className="flex min-h-8 min-w-0 max-w-full flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
           >
             {thisOverBalls.length === 0 ? (
               <span className="text-xs text-[var(--text-secondary)]">
