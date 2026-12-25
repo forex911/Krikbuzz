@@ -1,6 +1,7 @@
-import { formatCricketBallNotation } from '@/lib/format';
+import { formatCricketBallNotation, formatFeedCommentary } from '@/lib/format';
 import type { BallMessage, ConnectionStatus } from '@/lib/types';
 import { BallChip } from './BallChip';
+import { AlertCircleIcon, ArrowUpIcon, RefreshIcon } from './Icons';
 
 interface BallFeedProps {
   balls: readonly BallMessage[];
@@ -26,7 +27,7 @@ export function BallFeed({
   liveAnnouncement,
 }: BallFeedProps) {
   return (
-    <section aria-label="Ball by ball commentary" className="space-y-2.5">
+    <section aria-label="Ball by ball commentary" className="space-y-4">
       {/* Screen reader announces only newly arriving live deliveries, never replay history */}
       <div
         role="status"
@@ -41,29 +42,38 @@ export function BallFeed({
       {connectionStatus === 'reconnecting' && (
         <div
           role="status"
-          className="rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-2 text-xs text-[#E2E8F0]"
+          className="flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-4 py-3 text-xs font-semibold text-[var(--status-warn-text)]"
         >
-          Reconnecting to live stream — missed deliveries will replay automatically.
+          <RefreshIcon className="h-4 w-4 shrink-0" />
+          <span>
+            Reconnecting to live stream — missed deliveries will replay automatically.
+          </span>
         </div>
       )}
 
       {connectionStatus === 'offline' && (
         <div
           role="status"
-          className="rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-2 text-xs text-[#CBD5E1]"
+          className="flex items-center gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-3 text-xs font-semibold text-[var(--text-secondary)] shadow-[var(--shadow-card)]"
         >
-          Browser is offline. Live updates will resume once connection returns.
+          <AlertCircleIcon className="h-4 w-4 shrink-0" />
+          <span>
+            Browser is offline. Live updates will resume once connection returns.
+          </span>
         </div>
       )}
 
       {pendingNewCount > 0 && (
-        <div className="sticky top-[188px] z-20 flex justify-center lg:top-[152px]">
+        <div className="sticky top-[184px] z-20 flex justify-center lg:top-[152px]">
           <button
             type="button"
             onClick={onJumpToLatest}
-            className="rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent-ink)] shadow-lg transition hover:brightness-110"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] shadow-[var(--shadow-sticky)] transition hover:bg-[var(--primary-hover)]"
           >
-            {pendingNewCount} new ball{pendingNewCount === 1 ? '' : 's'} ↑
+            <ArrowUpIcon className="h-4 w-4" />
+            <span>
+              {pendingNewCount} new ball{pendingNewCount === 1 ? '' : 's'}
+            </span>
           </button>
         </div>
       )}
@@ -72,87 +82,97 @@ export function BallFeed({
         <h2 className="text-xs font-bold tracking-wider text-[var(--text-secondary)] uppercase">
           Ball Feed
         </h2>
-        <span className="font-mono-code text-[11px] text-[var(--text-secondary)]">
+        <span className="tabular-score text-xs font-semibold text-[var(--text-secondary)]">
           {totalInMemory > 0 ? `${totalInMemory} recent` : ''}
         </span>
       </div>
 
       {isLoading ? (
-        <div aria-busy="true" aria-label="Loading match deliveries" className="space-y-2">
+        <div
+          aria-busy="true"
+          aria-label="Loading match deliveries"
+          className="space-y-2"
+        >
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-22 animate-pulse rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 motion-reduce:animate-none"
+              className="h-24 animate-pulse rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)] motion-reduce:animate-none"
             />
           ))}
         </div>
       ) : errorMessage ? (
         <div
           role="alert"
-          className="rounded-xl border border-[#475569] bg-[var(--bg-surface)] p-4 text-center"
+          className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-6 text-center shadow-[var(--shadow-card)]"
         >
-          <p className="text-sm font-semibold text-[var(--text-primary)]">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[var(--bg-muted)] text-[var(--wicket)]">
+            <AlertCircleIcon className="h-5 w-5" />
+          </div>
+          <p className="mt-2 text-[15px] font-bold text-[var(--text-primary)]">
             Unable to load match feed
           </p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+          <p className="mt-1 text-[15px] text-[var(--text-secondary)]">
             {errorMessage}
           </p>
           <button
             type="button"
             onClick={onRetry}
-            className="mt-3 rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-[var(--accent-ink)]"
+            className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[var(--primary)] px-5 py-2.5 text-sm font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)]"
           >
-            Retry
+            <RefreshIcon className="h-4 w-4" />
+            <span>Retry</span>
           </button>
         </div>
       ) : balls.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 text-center">
-          <p className="text-sm font-semibold text-[var(--text-primary)]">
+        <div className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-6 text-center shadow-[var(--shadow-card)]">
+          <p className="text-[15px] font-bold text-[var(--text-primary)]">
             Waiting for first delivery
           </p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+          <p className="mt-1 text-[15px] text-[var(--text-secondary)]">
             Ball-by-ball updates will appear here as soon as play begins.
           </p>
         </div>
       ) : (
         <ol
           data-testid="ball-feed-list"
-          className="divide-y divide-[var(--border-subtle)]/65 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+          className="divide-y divide-[var(--border-default)] overflow-hidden rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
         >
           {balls.map((ball, index) => {
             const notation = formatCricketBallNotation(ball.over, ball.ball);
-            const rowAccent = ball.wicket
-              ? 'border-l-[3px] border-l-[var(--wicket-bg)] bg-[#1A0E16]'
-              : ball.runs === 6 && ball.extraType === null
-                ? 'border-l-[3px] border-l-[var(--six-bg)] bg-[#161513]/70'
-                : ball.runs === 4 && ball.extraType === null
-                  ? 'border-l-[3px] border-l-[var(--four-border)] bg-[#0C1C1C]/70'
-                  : 'border-l-[3px] border-l-transparent';
+            const isSix = ball.runs === 6 && ball.extraType === null;
+            const isFour = ball.runs === 4 && ball.extraType === null;
+            const rowMarker = ball.wicket
+              ? 'border-l-4 border-l-[var(--wicket)]'
+              : isSix
+                ? 'border-l-4 border-l-[var(--six)]'
+                : isFour
+                  ? 'border-l-4 border-l-[var(--four)]'
+                  : 'border-l-4 border-l-transparent';
 
             return (
               <li
                 key={ball.seq}
                 data-seq={ball.seq}
-                className={`px-3 py-2.5 sm:px-3.5 ${rowAccent}`}
+                className={`bg-[var(--bg-card)] p-4 ${rowMarker}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="font-mono-code tabular-score text-xs font-bold text-[var(--text-primary)]">
+                    <span className="tabular-score shrink-0 text-xs font-bold text-[var(--text-secondary)]">
                       {notation}
                     </span>
                     <BallChip ball={ball} size="feed" animate={index === 0} />
                   </div>
-                  <span className="font-mono-code tabular-score shrink-0 text-[11px] font-medium text-[var(--text-secondary)]">
+                  <span className="tabular-score shrink-0 text-xs font-semibold text-[var(--text-secondary)]">
                     {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
                   </span>
                 </div>
 
-                <p className="mt-1.5 text-[13px] leading-snug text-[#F1F5F9]">
-                  {ball.commentary ?? 'Commentary incoming…'}
+                <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">
+                  {ball.bowler} to {ball.batter}
                 </p>
 
-                <p className="mt-1 text-[11px] font-medium text-[var(--text-secondary)]">
-                  {ball.bowler} to {ball.batter}
+                <p className="mt-1 text-[15px] leading-snug text-[var(--text-primary)]">
+                  {formatFeedCommentary(ball)}
                 </p>
               </li>
             );

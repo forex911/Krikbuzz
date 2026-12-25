@@ -5,9 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/font/google', () => ({
+  Inter: () => ({ variable: '--font-sans' }),
   Barlow_Condensed: () => ({ variable: '--font-display' }),
-  Plus_Jakarta_Sans: () => ({ variable: '--font-sans' }),
-  JetBrains_Mono: () => ({ variable: '--font-mono' }),
 }));
 
 import { metadata } from '@/app/layout';
@@ -40,20 +39,56 @@ function contrastRatio(fgHex: string, bgHex: string): number {
   return (bright + 0.05) / (dark + 0.05);
 }
 
-describe('Step 5 WCAG AA contrast, reduced motion, and metadata', () => {
-  it('meets WCAG AA (>= 4.5:1) contrast across all Night Match Broadcast token pairs', () => {
+describe('Bright sports design tokens, WCAG AA contrast, reduced motion, and metadata', () => {
+  it('defines exact bright palette CSS tokens in globals.css and keeps components free of hard-coded hex values', () => {
+    const cssPath = path.resolve(process.cwd(), 'src/app/globals.css');
+    const css = fs.readFileSync(cssPath, 'utf8');
+
+    expect(css).toContain('--bg-page: #F6F8FC');
+    expect(css).toContain('--bg-card: #FFFFFF');
+    expect(css).toContain('--border-default: #E2E8F0');
+    expect(css).toContain('--text-primary: #0F172A');
+    expect(css).toContain('--text-secondary: #475569');
+    expect(css).toContain('--primary: #1D4ED8');
+    expect(css).toContain('--four: #047857');
+    expect(css).toContain('--six: #6D28D9');
+    expect(css).toContain('--wicket: #DC2626');
+    expect(css).toContain('--boundary-ink: #FFFFFF');
+    expect(css).toContain('--extra-bg: #FDE68A');
+    expect(css).toContain('--extra-text: #78350F');
+
+    // All UI components must use semantic CSS tokens only, with no hard-coded hex colors.
+    const componentFiles = [
+      'src/components/Scoreboard.tsx',
+      'src/components/BallChip.tsx',
+      'src/components/BallFeed.tsx',
+      'src/components/MatchCentre.tsx',
+      'src/components/Icons.tsx',
+      'src/components/PredictPanel.tsx',
+      'src/components/ChatPanel.tsx',
+      'src/components/AskPanel.tsx',
+      'src/components/AuthModal.tsx',
+    ];
+    for (const relPath of componentFiles) {
+      const content = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+      expect(content, `${relPath} must not hard-code hex colors`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    }
+  });
+
+  it('meets WCAG AA (>= 4.5:1) contrast across all bright token pairs', () => {
     const pairs: Array<[string, string, string]> = [
-      ['primary text on canvas', '#f8fafc', '#070b12'],
-      ['primary text on surface', '#f8fafc', '#0d1420'],
-      ['secondary text on surface', '#a3b3cb', '#0d1420'],
-      ['secondary text on elevated', '#a3b3cb', '#151f31'],
-      ['accent ink on accent CTA', '#05131c', '#22d3ee'],
-      ['accent label on live badge bg', '#22d3ee', '#0b2531'],
-      ['four text on four bg', '#6ee7b7', '#0c2c26'],
-      ['six ink on six bg', '#170f02', '#f59e0b'],
-      ['wicket text on wicket bg', '#fff1f2', '#be123c'],
-      ['not-played text on badge bg', '#cbd5e1', '#131c2b'],
-      ['alert text on alert bg', '#f1f5f9', '#182235'],
+      ['primary text on page', '#0F172A', '#F6F8FC'],
+      ['primary text on card', '#0F172A', '#FFFFFF'],
+      ['secondary text on card', '#475569', '#FFFFFF'],
+      ['secondary text on page', '#475569', '#F6F8FC'],
+      ['secondary text on muted', '#475569', '#F1F5F9'],
+      ['white ink on primary CTA', '#FFFFFF', '#1D4ED8'],
+      ['white ink on Four chip', '#FFFFFF', '#047857'],
+      ['white ink on Six chip', '#FFFFFF', '#6D28D9'],
+      ['white ink on Wicket chip', '#FFFFFF', '#DC2626'],
+      ['wide/no-ball text on extra bg', '#78350F', '#FDE68A'],
+      ['live status text on live bg', '#047857', '#ECFDF5'],
+      ['warn status text on warn bg', '#78350F', '#FFFBEB'],
     ];
 
     for (const [label, fg, bg] of pairs) {

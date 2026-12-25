@@ -1,8 +1,8 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** Module 8 (`08-ui`) complete locally (Steps 1–5); live deploy verification pending
-- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–5 built). `api/` was not modified during `web/` work; `design-taste-frontend` (`taste-skill`) installed in `.agents/skills/taste-skill` (kept untracked).
+- **Active Module:** Module 8 (`08-ui`) Bright Sports UI redesign complete on branch `ui-bright`; live deploy verification pending
+- **Scope:** Full-stack (`api/` untouched across `ui-bright`, `web/` redesigned visually only). `design-taste-frontend` (`taste-skill`) installed in `.agents/skills/taste-skill` (untracked).
 
 ## Completed Modules
 ### Module 1: `01-setup`
@@ -109,6 +109,17 @@
   - Forced state verification in headless Chrome: loading skeletons (`aria-busy="true"`), API error + Retry recovery, empty `Chat` / `Leaderboard` / `Ask`, `OFFLINE` banner/badge + recovery, and `RECONNECTING` banner/badge (via API stop & restart recovery).
   - Keyboard-only walkthrough (`Tab`, `Shift+Tab`, `ArrowRight`, `Enter`, `Escape`) verified dialog focus trapping (`10` forward Tabs + `3` Shift+Tabs strictly inside `[role="dialog"]`), focus return to trigger button on `Escape`, keyboard signup, predict, chat, and Ask.
   - Verified `prefers-reduced-motion: reduce` (`animDur: 1e-06s`), `/icon.svg` (`200`), zero horizontal overflow across `320`, `360`, `768`, and `1280` px (`overflowPx: 0`), and Lighthouse mobile audit (`performance: 90`, `accessibility: 100`, `best-practices: 100`, `seo: 100`, `CLS: 0.089`, `LCP: 3.1 s`, `TBT: 150 ms`).
+
+### Module 8 (`08-ui`) — Bright Sports Redesign (`ui-bright` branch)
+- **What was built (visuals & spec only; zero API/auth/WebSocket/data-flow changes):**
+  - Replaced `## Design direction` in `docs/modules/08-ui.md` with the bright daylight sports spec (`#F6F8FC` page, `#FFFFFF` cards, `#E2E8F0` borders, `#0F172A` / `#475569` text, `#1D4ED8` primary, `#047857` Four, `#6D28D9` Six, `#DC2626` Wicket with white ink, `#FDE68A`/`#78350F` wide/no-ball chips).
+  - Updated `web/src/app/globals.css`, `layout.tsx` (`Inter` weights `400/600/700` + `Barlow_Condensed` `700/800` tabular score, `>= 15px` body, `>= 12px` labels), bright geometric `web/src/app/icon.svg`, and added unified inline SVG icon set `web/src/components/Icons.tsx` (zero emoji, zero hard-coded hex values across components).
+  - Redesigned `Scoreboard.tsx` (`50px` / `48px`-tall Barlow Condensed score first, compact `32px` `This Over` chips second, `179px` sticky header on `360px` wide), `BallChip.tsx`, `BallFeed.tsx` (added `formatFeedCommentary` in `lib/format.ts` so batter/bowler appear once per row even before commentary arrives, plus crisp `4px` boundary/wicket scan stripes on white cards), `MatchCentre.tsx` (layout/classes only), `PredictPanel.tsx`, `ChatPanel.tsx` (fixed invisible `#E2E8F0` message text to `#0F172A` on `#F1F5F9`/`#EFF6FF`), `AskPanel.tsx`, and `AuthModal.tsx` (`>= 44px` interactive tap targets, `12px` card radius, `8px` spacing grid, no gradients/blur/glow).
+  - Updated `web/tests/format.test.ts` and `web/tests/polish.test.ts` to assert bright tokens, AA contrast (`>= 4.5:1`), zero component hard-coded hex values, reduced motion, metadata, and Ask refusal visibility.
+- **Local verification (`ui-bright`):**
+  - `npm run lint`, `npm test` (`25 passed` across 5 test files), `npx tsc --noEmit`, `npm run build` (clean, routes: `/`, `/_not-found`, `/icon.svg`).
+  - Live Chrome checks against `next start` (`:3000`) & local `api/` (`:3001`): `stickyHeaderHeightPx: 179`, `scoreFontSize: 50px` (`48px` height), `thisOverChipHeightPx: 32`, `CHAT_TEXT_CHECK` (`rgb(15, 23, 42)` at `15px` on `rgb(241, 245, 249)`), all interactive buttons/inputs `>= 44px` across Feed/Predict/Chat/Ask/AuthModal, `0 px` horizontal overflow at `320`, `360`, `768`, and `1280` px, `/icon.svg` `200`, `prefers-reduced-motion: reduce` verified, `0` runtime exceptions.
+  - Lighthouse mobile audit: **`performance: 93`, `accessibility: 100`, `best-practices: 100`, `seo: 100`** (`CLS: 0.002`, `LCP: 3.0 s`, `TBT: 160 ms`).
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**

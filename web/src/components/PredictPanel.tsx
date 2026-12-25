@@ -14,6 +14,7 @@ import type {
   PredictionBucket,
   PublicUser,
 } from '@/lib/types';
+import { AlertCircleIcon, RefreshIcon } from './Icons';
 
 interface PredictPanelProps {
   openOver: OpenOver;
@@ -44,19 +45,22 @@ const LIFECYCLE_BADGE: Record<
   open: {
     label: 'Submitted',
     className:
-      'border-[var(--accent)]/60 bg-[#0B2531] text-[var(--accent)]',
+      'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]',
   },
   locked: {
     label: 'Locked · In play',
-    className: 'border-[#64748B] bg-[#182438] text-[#F1F5F9]',
+    className:
+      'border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]',
   },
   scored: {
     label: 'Scored',
-    className: 'border-[#33486B] bg-[#142033] text-[#CBD5E1]',
+    className:
+      'border-[var(--status-live-border)] bg-[var(--status-live-bg)] text-[var(--status-live-text)]',
   },
   not_played: {
     label: 'Not played',
-    className: 'border-[#475569] bg-[#131C2B] text-[#CBD5E1]',
+    className:
+      'border-[var(--border-default)] bg-[var(--bg-muted)] text-[var(--text-secondary)]',
   },
 };
 
@@ -95,35 +99,35 @@ export function PredictPanel({
   );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Current Open Over Prediction Card */}
-      <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-3.5">
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2.5">
+      <section className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]">
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
           {user ? (
             <>
-              <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
+              <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
                 Playing as{' '}
-                <span className="font-semibold text-[var(--text-primary)]">
+                <span className="font-bold text-[var(--text-primary)]">
                   {user.name}
                 </span>
               </p>
               <button
                 type="button"
                 onClick={onLogout}
-                className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[#E2E8F0] hover:text-[var(--text-primary)]"
+                className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
               >
                 Sign out
               </button>
             </>
           ) : (
             <>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="text-sm text-[var(--text-secondary)]">
                 Sign in when ready to lock a pick.
               </p>
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="shrink-0 rounded-md border border-[var(--accent)]/60 bg-[#0B2531] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"
+                className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)]"
               >
                 Sign in
               </button>
@@ -135,29 +139,36 @@ export function PredictPanel({
           connectionStatus === 'reconnecting') && (
           <p
             role="status"
-            className="mb-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-1.5 text-[11px] text-[#E2E8F0]"
+            className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
           >
-            {connectionStatus === 'offline'
-              ? 'Browser offline — predictions resume once connected.'
-              : 'Reconnecting to live stream — over updates will sync shortly.'}
+            {connectionStatus === 'offline' ? (
+              <AlertCircleIcon className="h-4 w-4 shrink-0" />
+            ) : (
+              <RefreshIcon className="h-4 w-4 shrink-0" />
+            )}
+            <span>
+              {connectionStatus === 'offline'
+                ? 'Browser offline — predictions resume once connected.'
+                : 'Reconnecting to live stream — over updates will sync shortly.'}
+            </span>
           </p>
         )}
 
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+            <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
               Over {openOver.overNo} Prediction
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
               Innings {openOver.innings} · Next unstarted over
             </p>
           </div>
           {currentOpenSubmission ? (
-            <span className="rounded-full border border-[var(--accent)] bg-[#0B2531] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[var(--accent)] uppercase">
+            <span className="rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
               Submitted
             </span>
           ) : (
-            <span className="rounded-full border border-[var(--accent)]/60 bg-[#0B2531] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[var(--accent)] uppercase">
+            <span className="rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
               Open
             </span>
           )}
@@ -166,7 +177,7 @@ export function PredictPanel({
         {noticeMessage && (
           <p
             role="status"
-            className="mt-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-2 text-xs text-[#E2E8F0]"
+            className="mt-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
           >
             {noticeMessage}
           </p>
@@ -175,30 +186,31 @@ export function PredictPanel({
         {errorMessage && (
           <p
             role="alert"
-            className="mt-2.5 rounded-lg border border-[#475569] bg-[#182235] px-3 py-2 text-xs text-[#F1F5F9]"
+            className="mt-3 flex items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
           >
-            {errorMessage}
+            <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wicket)]" />
+            <span>{errorMessage}</span>
           </p>
         )}
 
         {currentOpenSubmission ? (
-          <div className="mt-3 rounded-lg border border-[var(--accent)]/40 bg-[#0B2531]/60 p-3">
-            <p className="text-xs font-semibold text-[var(--text-primary)]">
+          <div className="mt-4 rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] p-4">
+            <p className="text-[15px] font-bold text-[var(--text-primary)]">
               {currentOpenSubmission.bucket
                 ? `Pick locked: ${currentOpenSubmission.bucket} runs`
                 : 'Prediction already submitted for this over'}
             </p>
-            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
               Over {openOver.overNo} locks when its first ball is bowled and scores automatically at over end.
             </p>
           </div>
         ) : (
           <>
-            <fieldset className="mt-3" disabled={isSubmitting}>
+            <fieldset className="mt-4" disabled={isSubmitting}>
               <legend className="sr-only">
                 Select predicted runs bucket for over {openOver.overNo}
               </legend>
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {BUCKETS.map((bucket) => {
                   const active = selectedBucket === bucket;
                   return (
@@ -207,10 +219,10 @@ export function PredictPanel({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onSelectBucket(bucket)}
-                      className={`rounded-lg border px-1.5 py-2.5 text-center text-[11px] font-bold transition disabled:cursor-not-allowed disabled:opacity-60 sm:px-2 sm:text-xs ${
+                      className={`min-h-[44px] rounded-[12px] border px-2 py-2.5 text-center text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
                         active
-                          ? 'border-[var(--accent)] bg-[#0D2C3A] text-[var(--text-primary)]'
-                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[#CBD5E1] hover:text-[var(--text-primary)]'
+                          ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]'
+                          : 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-muted)]'
                       }`}
                     >
                       {bucket} runs
@@ -224,7 +236,7 @@ export function PredictPanel({
               type="button"
               disabled={isSubmitting}
               onClick={onSubmitPrediction}
-              className="mt-3 w-full rounded-lg bg-[var(--accent)] px-3 py-2.5 text-xs font-bold text-[var(--accent-ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-3 min-h-[44px] w-full rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting
                 ? 'Locking Prediction…'
@@ -235,16 +247,16 @@ export function PredictPanel({
           </>
         )}
 
-        <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
+        <p className="mt-3 text-xs text-[var(--text-secondary)]">
           10 pts exact bucket · 3 pts neighbouring bucket.
         </p>
 
         {recentSubmissions.length > 0 && (
-          <div className="mt-3 border-t border-[var(--border-subtle)]/70 pt-2.5">
-            <p className="text-[11px] font-bold tracking-wider text-[var(--text-secondary)] uppercase">
+          <div className="mt-4 border-t border-[var(--border-default)] pt-3">
+            <p className="text-xs font-bold tracking-wide text-[var(--text-secondary)] uppercase">
               Your Recent Picks
             </p>
-            <ul className="mt-1.5 space-y-1.5">
+            <ul className="mt-2 space-y-2">
               {recentSubmissions.map((item) => {
                 const lifecycle = getPredictionLifecycleStatus(
                   item,
@@ -255,14 +267,14 @@ export function PredictPanel({
                 return (
                   <li
                     key={`${item.innings}:${item.over}`}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-sm"
                   >
-                    <span className="text-[var(--text-primary)]">
+                    <span className="font-medium text-[var(--text-primary)]">
                       Inn {item.innings} · Over {item.over}
                       {item.bucket ? ` (${item.bucket})` : ''}
                     </span>
                     <span
-                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${badge.className}`}
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badge.className}`}
                     >
                       {badge.label}
                     </span>
@@ -277,43 +289,52 @@ export function PredictPanel({
       {/* Live Leaderboard Section (Public) */}
       <section
         aria-label="Match leaderboard"
-        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5"
+        className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
       >
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold tracking-wider text-[var(--text-secondary)] uppercase">
             Leaderboard
           </h3>
-          <span className="text-[11px] text-[var(--text-secondary)]">Pts</span>
+          <span className="text-xs font-semibold text-[var(--text-secondary)]">
+            Pts
+          </span>
         </div>
 
         {leaderboardLoading ? (
-          <div aria-busy="true" aria-label="Loading leaderboard" className="mt-2.5 space-y-2">
+          <div
+            aria-busy="true"
+            aria-label="Loading leaderboard"
+            className="mt-3 space-y-2"
+          >
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-7 animate-pulse rounded bg-[var(--bg-elevated)] motion-reduce:animate-none"
+                className="h-9 animate-pulse rounded-[12px] bg-[var(--bg-muted)] motion-reduce:animate-none"
               />
             ))}
           </div>
         ) : leaderboardError ? (
-          <div className="mt-2.5 rounded-lg border border-[#475569] bg-[#131C2B] p-3 text-center text-xs">
-            <p className="text-[var(--text-primary)]">{leaderboardError}</p>
+          <div className="mt-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-4 text-center">
+            <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+              {leaderboardError}
+            </p>
             <button
               type="button"
               onClick={onRetryLeaderboard}
-              className="mt-2 rounded bg-[var(--accent)] px-3 py-1 text-[11px] font-bold text-[var(--accent-ink)]"
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)]"
             >
-              Retry
+              <RefreshIcon className="h-4 w-4" />
+              <span>Retry</span>
             </button>
           </div>
         ) : leaderboard.length === 0 ? (
-          <p className="mt-2.5 py-2 text-xs text-[var(--text-secondary)]">
+          <p className="mt-3 py-2 text-[15px] text-[var(--text-secondary)]">
             No predictions scored yet. Lock your pick above to join the board.
           </p>
         ) : (
           <ol
             data-testid="leaderboard-list"
-            className="mt-2.5 divide-y divide-[var(--border-subtle)]/60"
+            className="mt-3 divide-y divide-[var(--border-default)]"
           >
             {leaderboard.map((entry, idx) => {
               const isMe =
@@ -321,22 +342,22 @@ export function PredictPanel({
               return (
                 <li
                   key={`${idx}-${entry.name}`}
-                  className={`flex items-center justify-between px-1.5 py-2 text-xs ${
-                    isMe ? 'rounded bg-[#0B2531]/80' : ''
+                  className={`flex items-center justify-between px-2 py-3 text-[15px] ${
+                    isMe ? 'rounded-[12px] bg-[var(--primary-soft)]' : ''
                   }`}
                 >
-                  <span className="flex min-w-0 items-center gap-2 font-medium text-[var(--text-primary)]">
-                    <span className="font-mono-code w-5 shrink-0 text-[var(--text-secondary)]">
+                  <span className="flex min-w-0 items-center gap-2 font-semibold text-[var(--text-primary)]">
+                    <span className="tabular-score w-6 shrink-0 text-xs font-bold text-[var(--text-secondary)]">
                       #{idx + 1}
                     </span>
                     <span className="truncate">{entry.name}</span>
                     {isMe && (
-                      <span className="rounded bg-[#133A4B] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+                      <span className="rounded-full border border-[var(--primary)] bg-[var(--bg-card)] px-2 py-0.5 text-xs font-bold text-[var(--primary)]">
                         You
                       </span>
                     )}
                   </span>
-                  <span className="font-mono-code tabular-score shrink-0 font-bold text-[var(--text-primary)]">
+                  <span className="tabular-score shrink-0 font-bold text-[var(--text-primary)]">
                     {entry.points}
                   </span>
                 </li>

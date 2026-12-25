@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, login, signup, type AuthResponse } from '@/lib/api';
+import { AlertCircleIcon, CloseIcon } from './Icons';
 
 interface AuthModalProps {
   open: boolean;
@@ -146,14 +147,14 @@ function AuthModalDialog({
       const result =
         mode === 'signup'
           ? await signup({
-              email: trimmedEmail,
-              password,
-              name: trimmedName,
-            })
+            email: trimmedEmail,
+            password,
+            name: trimmedName,
+          })
           : await login({
-              email: trimmedEmail,
-              password,
-            });
+            email: trimmedEmail,
+            password,
+          });
       setPassword('');
       onAuthenticated(result);
     } catch (err) {
@@ -169,7 +170,7 @@ function AuthModalDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--scrim-modal)] p-4 sm:items-center"
       role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) {
@@ -182,12 +183,12 @@ function AuthModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="w-full max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-2xl"
+        className="w-full max-w-sm rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-sticky)]"
       >
         <div className="flex items-center justify-between gap-2">
           <h2
             id="auth-modal-title"
-            className="font-display text-xl font-bold tracking-wide text-[var(--text-primary)] uppercase"
+            className="text-lg font-bold tracking-tight text-[var(--text-primary)]"
           >
             {mode === 'login' ? 'Sign in to play' : 'Create fan account'}
           </h2>
@@ -196,16 +197,17 @@ function AuthModalDialog({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close sign in dialog"
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
           >
-            Close
+            <CloseIcon className="h-4 w-4" />
+            <span>Close</span>
           </button>
         </div>
 
         {reasonMessage && (
           <p
             role="status"
-            className="mt-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-2 text-xs text-[#E2E8F0]"
+            className="mt-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
           >
             {reasonMessage}
           </p>
@@ -214,7 +216,7 @@ function AuthModalDialog({
         <div
           role="tablist"
           aria-label="Authentication mode"
-          className="mt-3 grid grid-cols-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1"
+          className="mt-3 grid grid-cols-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-1"
         >
           <button
             type="button"
@@ -224,10 +226,10 @@ function AuthModalDialog({
               setMode('login');
               setErrorMsg(null);
             }}
-            className={`rounded-md py-1.5 text-xs font-bold transition ${
+            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${
               mode === 'login'
-                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                : 'text-[var(--text-secondary)]'
+                ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Sign in
@@ -240,22 +242,22 @@ function AuthModalDialog({
               setMode('signup');
               setErrorMsg(null);
             }}
-            className={`rounded-md py-1.5 text-xs font-bold transition ${
+            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${
               mode === 'signup'
-                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                : 'text-[var(--text-secondary)]'
+                ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             Sign up
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="mt-3 space-y-3">
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3">
           {mode === 'signup' && (
             <div>
               <label
                 htmlFor="auth-name"
-                className="block text-xs font-semibold text-[var(--text-secondary)]"
+                className="block text-xs font-semibold text-[var(--text-primary)]"
               >
                 Display name
               </label>
@@ -269,7 +271,7 @@ function AuthModalDialog({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Asha"
-                className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
+                className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
               />
             </div>
           )}
@@ -277,7 +279,7 @@ function AuthModalDialog({
           <div>
             <label
               htmlFor="auth-email"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
+              className="block text-xs font-semibold text-[var(--text-primary)]"
             >
               Email
             </label>
@@ -291,14 +293,14 @@ function AuthModalDialog({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="fan@example.com"
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
+              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
             />
           </div>
 
           <div>
             <label
               htmlFor="auth-password"
-              className="block text-xs font-semibold text-[var(--text-secondary)]"
+              className="block text-xs font-semibold text-[var(--text-primary)]"
             >
               Password
             </label>
@@ -311,23 +313,24 @@ function AuthModalDialog({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
-              className="mt-1 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60"
+              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
             />
           </div>
 
           {errorMsg && (
             <p
               role="alert"
-              className="rounded-lg border border-[#475569] bg-[#182235] px-3 py-2 text-xs text-[#F1F5F9]"
+              className="flex items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
             >
-              {errorMsg}
+              <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wicket)]" />
+              <span>{errorMsg}</span>
             </p>
           )}
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-[var(--accent)] px-4 py-2.5 text-xs font-bold text-[var(--accent-ink)] transition disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[44px] w-full rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting
               ? mode === 'signup'

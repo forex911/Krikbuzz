@@ -96,3 +96,18 @@ export function getThisOverBalls(
     .slice()
     .sort((a, b) => a.seq - b.seq);
 }
+
+export function formatFeedCommentary(ball: BallMessage): string {
+  if (!ball.commentary) {
+    return 'Commentary pending for this delivery.';
+  }
+  const notation = formatCricketBallNotation(ball.over, ball.ball);
+  const redundantPrefix = `${notation} ${ball.bowler} to ${ball.batter}:`;
+  if (ball.commentary.startsWith(redundantPrefix)) {
+    const trimmed = ball.commentary.slice(redundantPrefix.length).trim();
+    if (trimmed.length > 0) {
+      return trimmed;
+    }
+  }
+  return ball.commentary;
+}

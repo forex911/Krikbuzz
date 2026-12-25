@@ -1,23 +1,17 @@
 import type { Metadata } from 'next';
-import { Barlow_Condensed, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Barlow_Condensed, Inter } from 'next/font/google';
 import './globals.css';
 
-const barlowCondensed = Barlow_Condensed({
+const inter = Inter({
   subsets: ['latin'],
-  weight: ['600', '700', '800'],
-  variable: '--font-display',
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '600', '700'],
   variable: '--font-sans',
 });
 
-const jetBrainsMono = JetBrains_Mono({
+const barlowCondensed = Barlow_Condensed({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-mono',
+  weight: ['700', '800'],
+  variable: '--font-display',
 });
 
 export const metadata: Metadata = {
@@ -37,9 +31,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${barlowCondensed.variable} ${plusJakartaSans.variable} ${jetBrainsMono.variable}`}
+      className={`${inter.variable} ${barlowCondensed.variable}`}
     >
-      <body className="min-h-screen bg-[var(--bg-canvas)] font-sans text-[var(--text-primary)] antialiased">
+      <body className="min-h-screen bg-[var(--bg-page)] font-sans text-[15px] leading-relaxed text-[var(--text-primary)] antialiased">
         {children}
       </body>
     </html>

@@ -835,16 +835,16 @@ export function MatchCentre() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)]">
       <a
         href="#main-content"
-        className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-[var(--accent)] focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-[var(--accent-ink)] focus:not-sr-only"
+        className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-[12px] focus:bg-[var(--primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--primary-ink)] focus:not-sr-only"
       >
         Skip to match content
       </a>
 
       {/* Sticky header: compact scoreboard + mobile tab bar */}
-      <div className="sticky top-0 z-30 bg-[var(--bg-surface)]">
+      <div className="sticky top-0 z-30 bg-[var(--bg-card)] shadow-[var(--shadow-sticky)]">
         <div className="mx-auto max-w-6xl">
           <Scoreboard
             match={match}
@@ -855,7 +855,7 @@ export function MatchCentre() {
 
           <nav
             aria-label="Match sections"
-            className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:hidden"
+            className="border-b border-[var(--border-default)] bg-[var(--bg-card)] lg:hidden"
           >
             <div role="tablist" className="grid grid-cols-4">
               {MOBILE_TABS.map((tab) => {
@@ -879,9 +879,9 @@ export function MatchCentre() {
                         'mobile-tab',
                       )
                     }
-                    className={`border-b-2 py-2.5 text-center text-xs font-bold tracking-wide transition ${
+                    className={`min-h-[44px] border-b-2 px-2 py-2 text-center text-sm font-semibold transition ${
                       selected
-                        ? 'border-[var(--accent)] text-[var(--text-primary)]'
+                        ? 'border-[var(--primary)] text-[var(--primary)]'
                         : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -898,7 +898,7 @@ export function MatchCentre() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto max-w-6xl px-2.5 py-3 outline-none sm:px-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:py-5"
+        className="mx-auto max-w-6xl px-4 py-4 outline-none lg:grid lg:grid-cols-12 lg:gap-6 lg:py-6"
       >
         <div
           id="mobile-panel-feed"
@@ -998,11 +998,11 @@ export function MatchCentre() {
           aria-label="Interactive match panels"
           className="hidden lg:col-span-5 lg:block"
         >
-          <div className="sticky top-[168px] space-y-3">
+          <div className="sticky top-[160px] space-y-4">
             <div
               role="tablist"
               aria-label="Side panel tabs"
-              className="grid grid-cols-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+              className="grid grid-cols-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-1"
             >
               {SIDE_TABS.map((tab) => {
                 const selected = sideTab === tab.id;
@@ -1025,9 +1025,9 @@ export function MatchCentre() {
                         'side-tab',
                       )
                     }
-                    className={`rounded-lg py-2 text-xs font-bold transition ${
+                    className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${
                       selected
-                        ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] ring-1 ring-[var(--accent)]/60'
+                        ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >

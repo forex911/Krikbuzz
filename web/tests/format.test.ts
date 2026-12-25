@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatCricketBallNotation,
+  formatFeedCommentary,
   getBallChipInfo,
   getThisOverBalls,
 } from '@/lib/format';
@@ -87,6 +88,34 @@ describe('cricket formatting, ball chips, and sample data contracts', () => {
     const kinds = new Set(thisOver.map((b) => getBallChipInfo(b).kind));
     expect(kinds).toEqual(
       new Set(['wicket', 'wide', 'run', 'noball', 'four', 'six', 'dot']),
+    );
+  });
+
+  it('strips redundant Bowler to Batter prefix in feed commentary while handling null commentary', () => {
+    const withPrefix = makeBall({
+      over: 7,
+      ball: 5,
+      bowler: 'P. Cummins',
+      batter: 'S. Yadav',
+      commentary:
+        '6.5 P. Cummins to S. Yadav: Dot ball, tight line from the bowler. (68/2, 6.5 ov)',
+    });
+    expect(formatFeedCommentary(withPrefix)).toBe(
+      'Dot ball, tight line from the bowler. (68/2, 6.5 ov)',
+    );
+
+    const freeformLlm = makeBall({
+      bowler: 'P. Cummins',
+      batter: 'S. Yadav',
+      commentary: 'Cracked straight down the ground for four!',
+    });
+    expect(formatFeedCommentary(freeformLlm)).toBe(
+      'Cracked straight down the ground for four!',
+    );
+
+    const missing = makeBall({ commentary: null });
+    expect(formatFeedCommentary(missing)).toBe(
+      'Commentary pending for this delivery.',
     );
   });
 });

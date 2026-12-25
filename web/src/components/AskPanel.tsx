@@ -7,6 +7,7 @@ import {
   type AskQaEntry,
 } from '@/lib/chatStore';
 import type { ConnectionStatus, PublicUser } from '@/lib/types';
+import { AlertCircleIcon, RefreshIcon, SendIcon } from './Icons';
 
 interface AskPanelProps {
   connectionStatus?: ConnectionStatus;
@@ -56,34 +57,34 @@ export function AskPanel({
   return (
     <section
       aria-label="Ask the match"
-      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-3.5"
+      className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
     >
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2.5">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
         {user ? (
           <>
-            <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
+            <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
               Asking as{' '}
-              <span className="font-semibold text-[var(--text-primary)]">
+              <span className="font-bold text-[var(--text-primary)]">
                 {user.name}
               </span>
             </p>
             <button
               type="button"
               onClick={onLogout}
-              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[#E2E8F0] hover:text-[var(--text-primary)]"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
             >
               Sign out
             </button>
           </>
         ) : (
           <>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Sign in to ask live match questions.
             </p>
             <button
               type="button"
               onClick={onOpenAuth}
-              className="shrink-0 rounded-md border border-[var(--accent)]/60 bg-[#0B2531] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)]"
             >
               Sign in
             </button>
@@ -95,29 +96,36 @@ export function AskPanel({
         connectionStatus === 'reconnecting') && (
         <p
           role="status"
-          className="mb-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-1.5 text-[11px] text-[#E2E8F0]"
+          className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
         >
-          {connectionStatus === 'offline'
-            ? 'Browser offline — questions require connection to match stats.'
-            : 'Reconnecting to live stream — recent ball stats may update shortly.'}
+          {connectionStatus === 'offline' ? (
+            <AlertCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <RefreshIcon className="h-4 w-4 shrink-0" />
+          )}
+          <span>
+            {connectionStatus === 'offline'
+              ? 'Browser offline — questions require connection to match stats.'
+              : 'Reconnecting to live stream — recent ball stats may update shortly.'}
+          </span>
         </p>
       )}
 
       <div>
-        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+        <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
           Ask the Match
         </h2>
-        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+        <p className="mt-0.5 text-xs font-medium text-[var(--text-secondary)]">
           Grounded strictly in recorded deliveries — no invented stats.
         </p>
       </div>
 
       {/* Suggested questions */}
-      <div className="mt-3">
-        <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+      <div className="mt-4">
+        <p className="text-xs font-semibold text-[var(--text-secondary)]">
           Suggested questions
         </p>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-2">
           {SUGGESTED_QUESTIONS.map((item) => (
             <button
               key={item.question}
@@ -127,7 +135,7 @@ export function AskPanel({
                 onDraftChange(item.question);
                 onAskQuestion(item.question);
               }}
-              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-left text-[11px] font-medium text-[var(--text-primary)] transition hover:border-[var(--accent)]/70 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--border-default)] bg-[var(--bg-muted)] px-4 py-2 text-left text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {item.question}
             </button>
@@ -135,99 +143,103 @@ export function AskPanel({
         </div>
       </div>
 
-        {noticeMessage && (
-          <p
-            role="status"
-            className="mt-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-2 text-xs text-[#E2E8F0]"
-          >
-            {noticeMessage}
-          </p>
-        )}
-
-        {errorMessage && (
-          <p
-            role="alert"
-            className="mt-2.5 rounded-lg border border-[#64748B] bg-[#182235] px-3 py-2 text-xs text-[#F1F5F9]"
-          >
-            {errorMessage}
-          </p>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-3 space-y-1.5">
-          <div className="flex gap-2">
-            <label htmlFor={inputId} className="sr-only">
-              Ask a match question
-            </label>
-            <input
-              id={inputId}
-              type="text"
-              value={draft}
-              onChange={(e) => onDraftChange(e.target.value)}
-              readOnly={isAsking}
-              placeholder="Ask about score, batters, overs, wickets…"
-              aria-describedby={overLimit ? `${inputId}-limit` : undefined}
-              className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
-            />
-            <button
-              type="submit"
-              disabled={isAsking || overLimit}
-              className="shrink-0 rounded-lg bg-[var(--accent)] px-2.5 py-2 text-xs font-bold text-[var(--accent-ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
-            >
-              {isAsking ? 'Asking…' : user ? 'Ask' : 'Sign in & Ask'}
-            </button>
-          </div>
-          {draft.length > 220 && (
-            <p
-              id={`${inputId}-limit`}
-              className={`text-right font-mono-code text-[10px] ${
-                overLimit ? 'text-[#FBBF24]' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {trimmedLength}/{ASK_MAX_CHARS}
-            </p>
-          )}
-        </form>
-
-        {/* Grounded answers (including out-of-scope refusals as normal answers) */}
-        <div
-          aria-live="polite"
-          className="mt-3 space-y-2"
-          data-testid="ask-answer-list"
+      {noticeMessage && (
+        <p
+          role="status"
+          className="mt-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
         >
-          {entries.length === 0 ? (
-            <p className="rounded-lg border border-[var(--border-subtle)]/70 bg-[var(--bg-elevated)] px-3 py-4 text-center text-xs text-[var(--text-secondary)]">
-              Pick a suggested question above or ask anything about recorded match stats.
-            </p>
-          ) : (
-            entries.map((entry, idx) => {
-              const timeLabel = formatClockTime(entry.askedAt);
-              return (
-                <article
-                  key={entry.id}
-                  className={`rounded-lg border px-3 py-2.5 ${
-                    idx === 0
-                      ? 'border-[var(--accent)]/40 bg-[#0B2531]/55'
-                      : 'border-[var(--border-subtle)]/70 bg-[var(--bg-elevated)]'
-                  }`}
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                      Q: {entry.question}
-                    </p>
-                    {timeLabel && (
-                      <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-secondary)]">
-                        {timeLabel}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--text-primary)]">
-                    {entry.answer}
-                  </p>
-                </article>
-              );
-            })
-          )}
+          {noticeMessage}
+        </p>
+      )}
+
+      {errorMessage && (
+        <p
+          role="alert"
+          className="mt-3 flex items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+        >
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wicket)]" />
+          <span>{errorMessage}</span>
+        </p>
+      )}
+
+      <form onSubmit={handleSubmit} className="mt-4 space-y-2">
+        <div className="flex gap-2">
+          <label htmlFor={inputId} className="sr-only">
+            Ask a match question
+          </label>
+          <input
+            id={inputId}
+            type="text"
+            value={draft}
+            onChange={(e) => onDraftChange(e.target.value)}
+            readOnly={isAsking}
+            placeholder="Ask about score, batters, overs, wickets…"
+            aria-describedby={overLimit ? `${inputId}-limit` : undefined}
+            className="min-h-[44px] min-w-0 flex-1 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+          />
+          <button
+            type="submit"
+            disabled={isAsking || overLimit}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[12px] bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <SendIcon className="h-4 w-4" />
+            <span>{isAsking ? 'Asking…' : user ? 'Ask' : 'Sign in & Ask'}</span>
+          </button>
         </div>
-      </section>
+        {draft.length > 220 && (
+          <p
+            id={`${inputId}-limit`}
+            className={`tabular-score text-right text-xs font-semibold ${
+              overLimit
+                ? 'text-[var(--wicket)]'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {trimmedLength}/{ASK_MAX_CHARS}
+          </p>
+        )}
+      </form>
+
+      {/* Grounded answers (including out-of-scope refusals as normal answers) */}
+      <div
+        aria-live="polite"
+        className="mt-4 space-y-2"
+        data-testid="ask-answer-list"
+      >
+        {entries.length === 0 ? (
+          <p className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-4 py-5 text-center text-[15px] text-[var(--text-secondary)]">
+            Pick a suggested question above or ask anything about recorded match stats.
+          </p>
+        ) : (
+          entries.map((entry, idx) => {
+            const timeLabel = formatClockTime(entry.askedAt);
+            return (
+              <article
+                key={entry.id}
+                className={`rounded-[12px] border p-4 ${
+                  idx === 0
+                    ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-muted)]'
+                }`}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Q: {entry.question}
+                  </p>
+                  {timeLabel && (
+                    <span className="tabular-score shrink-0 text-xs font-medium text-[var(--text-secondary)]">
+                      {timeLabel}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--text-primary)]">
+                  {entry.answer}
+                </p>
+              </article>
+            );
+          })
+        )}
+      </div>
+    </section>
   );
 }

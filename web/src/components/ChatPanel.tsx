@@ -11,6 +11,12 @@ import type {
   PublicChatMessage,
   PublicUser,
 } from '@/lib/types';
+import {
+  AlertCircleIcon,
+  ArrowDownIcon,
+  RefreshIcon,
+  SendIcon,
+} from './Icons';
 
 interface ChatPanelProps {
   messages: readonly PublicChatMessage[];
@@ -92,34 +98,34 @@ export function ChatPanel({
   return (
     <section
       aria-label="Live fan chat"
-      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 sm:p-3.5"
+      className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
     >
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]/70 pb-2.5">
+      <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
         {user ? (
           <>
-            <p className="min-w-0 truncate text-xs text-[var(--text-secondary)]">
+            <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
               Chatting as{' '}
-              <span className="font-semibold text-[var(--text-primary)]">
+              <span className="font-bold text-[var(--text-primary)]">
                 {user.name}
               </span>
             </p>
             <button
               type="button"
               onClick={onLogout}
-              className="shrink-0 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[#E2E8F0] hover:text-[var(--text-primary)]"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
             >
               Sign out
             </button>
           </>
         ) : (
           <>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Public chat · Sign in to post.
             </p>
             <button
               type="button"
               onClick={onOpenAuth}
-              className="shrink-0 rounded-md border border-[var(--accent)]/60 bg-[#0B2531] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)]"
             >
               Sign in
             </button>
@@ -131,19 +137,26 @@ export function ChatPanel({
         connectionStatus === 'reconnecting') && (
         <p
           role="status"
-          className="mb-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-1.5 text-[11px] text-[#E2E8F0]"
+          className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
         >
-          {connectionStatus === 'offline'
-            ? 'Browser offline — new messages will sync when reconnected.'
-            : 'Reconnecting — missed chat messages will refresh on reconnect.'}
+          {connectionStatus === 'offline' ? (
+            <AlertCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <RefreshIcon className="h-4 w-4 shrink-0" />
+          )}
+          <span>
+            {connectionStatus === 'offline'
+              ? 'Browser offline — new messages will sync when reconnected.'
+              : 'Reconnecting — missed chat messages will refresh on reconnect.'}
+          </span>
         </p>
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+        <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
           Fan Chat
         </h2>
-        <span className="text-[11px] text-[var(--text-secondary)]">
+        <span className="text-xs font-medium text-[var(--text-secondary)]">
           Moderated · 5 / 10s
         </span>
       </div>
@@ -158,134 +171,144 @@ export function ChatPanel({
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-11 animate-pulse rounded-lg bg-[var(--bg-elevated)] motion-reduce:animate-none"
+                className="h-14 animate-pulse rounded-[12px] bg-[var(--bg-muted)] motion-reduce:animate-none"
               />
             ))}
           </div>
-          ) : loadError && messages.length === 0 ? (
-            <div className="rounded-lg border border-[#475569] bg-[#131C2B] p-4 text-center text-xs">
-              <p className="text-[var(--text-primary)]">{loadError}</p>
-              <button
-                type="button"
-                onClick={onRetryLoad}
-                className="mt-2 rounded bg-[var(--accent)] px-3 py-1.5 text-[11px] font-bold text-[var(--accent-ink)]"
-              >
-                Retry
-              </button>
-            </div>
-          ) : messages.length === 0 ? (
-            <div className="rounded-lg border border-[var(--border-subtle)]/70 bg-[var(--bg-elevated)] px-3 py-6 text-center text-xs text-[var(--text-secondary)]">
-              No messages yet. Join the conversation when you are ready.
-            </div>
-          ) : (
-            <ul
-              ref={listRef}
-              onScroll={handleListScroll}
-              data-testid="chat-message-list"
-              className="h-[220px] space-y-2 overflow-y-auto pr-1 lg:h-[320px]"
-            >
-              {messages.map((msg) => {
-                const isMine = user !== null && msg.name === user.name;
-                const timeLabel = formatClockTime(msg.createdAt);
-                return (
-                  <li
-                    key={msg.id}
-                    className={`rounded-lg border px-3 py-2 ${
-                      isMine
-                        ? 'border-[var(--accent)]/40 bg-[#0B2531]/65'
-                        : 'border-[var(--border-subtle)]/70 bg-[var(--bg-elevated)]'
-                    }`}
-                  >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                        {msg.name}
-                      </span>
-                      {timeLabel && (
-                        <span className="font-mono-code shrink-0 text-[10px] text-[var(--text-secondary)]">
-                          {timeLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-0.5 break-words text-xs text-[#E2E8F0]">
-                      {msg.text}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {isScrolledUp && messages.length > 0 && (
-            <div className="pointer-events-none sticky bottom-1 mt-1.5 flex justify-center">
-              <button
-                type="button"
-                onClick={handleJumpToBottom}
-                className="pointer-events-auto rounded-full border border-[var(--accent)] bg-[#0B2531] px-3 py-1 text-[11px] font-bold text-[var(--accent)] shadow-lg"
-              >
-                Latest messages ↓
-              </button>
-            </div>
-          )}
-        </div>
-
-        {noticeMessage && (
-          <p
-            role="status"
-            className="mt-2.5 rounded-lg border border-[#475569] bg-[#131C2B] px-3 py-2 text-xs text-[#E2E8F0]"
-          >
-            {noticeMessage}
-          </p>
-        )}
-
-        {errorMessage && (
-          <p
-            role="alert"
-            className="mt-2.5 rounded-lg border border-[#64748B] bg-[#182235] px-3 py-2 text-xs text-[#F1F5F9]"
-          >
-            {errorMessage}
-          </p>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-3 space-y-1.5">
-          <div className="flex gap-2">
-            <label htmlFor={inputId} className="sr-only">
-              Chat message
-            </label>
-            <input
-              id={inputId}
-              type="text"
-              value={draft}
-              onChange={(e) => onDraftChange(e.target.value)}
-              readOnly={isSending}
-              placeholder={
-                user ? 'Comment on the match…' : 'Write a message to post…'
-              }
-              aria-describedby={overLimit ? `${inputId}-limit` : undefined}
-              className="min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
-            />
+        ) : loadError && messages.length === 0 ? (
+          <div className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-4 text-center">
+            <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+              {loadError}
+            </p>
             <button
-              type="submit"
-              disabled={isSending || overLimit}
-              className="shrink-0 rounded-lg bg-[var(--accent)] px-2.5 py-2 text-xs font-bold text-[var(--accent-ink)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
+              type="button"
+              onClick={onRetryLoad}
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)]"
             >
+              <RefreshIcon className="h-4 w-4" />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-4 py-6 text-center text-[15px] text-[var(--text-secondary)]">
+            No messages yet. Join the conversation when you are ready.
+          </div>
+        ) : (
+          <ul
+            ref={listRef}
+            onScroll={handleListScroll}
+            data-testid="chat-message-list"
+            className="h-[240px] space-y-2 overflow-y-auto pt-1 pr-1 lg:h-[320px]"
+          >
+            {messages.map((msg) => {
+              const isMine = user !== null && msg.name === user.name;
+              const timeLabel = formatClockTime(msg.createdAt);
+              return (
+                <li
+                  key={msg.id}
+                  className={`rounded-[12px] border px-3 py-2.5 ${
+                    isMine
+                      ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
+                      : 'border-[var(--border-default)] bg-[var(--bg-muted)]'
+                  }`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                      {msg.name}
+                    </span>
+                    {timeLabel && (
+                      <span className="tabular-score shrink-0 text-xs font-medium text-[var(--text-secondary)]">
+                        {timeLabel}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 break-words text-[15px] leading-snug text-[var(--text-primary)]">
+                    {msg.text}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {isScrolledUp && messages.length > 0 && (
+          <div className="pointer-events-none sticky bottom-1 mt-2 flex justify-center">
+            <button
+              type="button"
+              onClick={handleJumpToBottom}
+              className="pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] shadow-[var(--shadow-sticky)] transition hover:bg-[var(--primary-hover)]"
+            >
+              <span>Latest messages</span>
+              <ArrowDownIcon className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {noticeMessage && (
+        <p
+          role="status"
+          className="mt-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+        >
+          {noticeMessage}
+        </p>
+      )}
+
+      {errorMessage && (
+        <p
+          role="alert"
+          className="mt-3 flex items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+        >
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wicket)]" />
+          <span>{errorMessage}</span>
+        </p>
+      )}
+
+      <form onSubmit={handleSubmit} className="mt-4 space-y-2">
+        <div className="flex gap-2">
+          <label htmlFor={inputId} className="sr-only">
+            Chat message
+          </label>
+          <input
+            id={inputId}
+            type="text"
+            value={draft}
+            onChange={(e) => onDraftChange(e.target.value)}
+            readOnly={isSending}
+            placeholder={
+              user ? 'Comment on the match…' : 'Write a message to post…'
+            }
+            aria-describedby={overLimit ? `${inputId}-limit` : undefined}
+            className="min-h-[44px] min-w-0 flex-1 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+          />
+          <button
+            type="submit"
+            disabled={isSending || overLimit}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[12px] bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <SendIcon className="h-4 w-4" />
+            <span>
               {isSending
                 ? 'Sending…'
                 : user
                   ? 'Send'
                   : 'Sign in & Send'}
-            </button>
-          </div>
-          {draft.length > 220 && (
-            <p
-              id={`${inputId}-limit`}
-              className={`text-right font-mono-code text-[10px] ${
-                overLimit ? 'text-[#FBBF24]' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {trimmedLength}/{CHAT_MAX_CHARS}
-            </p>
-          )}
-        </form>
-      </section>
+            </span>
+          </button>
+        </div>
+        {draft.length > 220 && (
+          <p
+            id={`${inputId}-limit`}
+            className={`tabular-score text-right text-xs font-semibold ${
+              overLimit
+                ? 'text-[var(--wicket)]'
+                : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {trimmedLength}/{CHAT_MAX_CHARS}
+          </p>
+        )}
+      </form>
+    </section>
   );
 }
