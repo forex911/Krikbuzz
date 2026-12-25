@@ -1,8 +1,8 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** Module 8 (`08-ui`) Step 2 complete locally; awaiting `"next"` for Step 3
-- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–2 built). `api/` was not modified during `web/` work.
+- **Active Module:** Module 8 (`08-ui`) Step 3 complete locally; awaiting `"next"` for Step 4
+- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–3 built). `api/` was not modified during `web/` work.
 
 ## Completed Modules
 ### Module 1: `01-setup`
@@ -77,6 +77,16 @@
   - **20-second TCP proxy cut test:** `highestSeqBeforeCut = 81`, UI showed `RECONNECTING` during 20 s cut while `api/` simulator continued bowling; proxy restart logged `GET /ws?matchId=demo&since=81`, replayed `9` missed balls (`seq 82..90`) with `0` gaps and `0` duplicates, and recovered to `LIVE`.
   - **Separate API restart test:** stopped `api/` at `seq = 90` (`RECONNECTING`), restarted `api/`, browser auto-reconnected with `?since=90` and received `seq = 91` (`LIVE`).
 
+### Module 8 (`08-ui`) — Step 3: Auth, Predictions & Leaderboard
+- **What was built:**
+  - Extended `web/src/lib/api.ts` (`signup`, `login`, `fetchLeaderboard`, `submitPrediction`) and added `web/src/lib/storage.ts` (`localStorage` auth session persistence across reloads + per-user prediction records, cleared automatically on `401`).
+  - Added monotonic `openOver` derivation and stale-update guards in `web/src/lib/ballStore.ts` (`deriveOpenOverFromBall`, `advanceOpenOverFromBall`, `advanceOpenOverFromMatch`) so `openOver` locks immediately on WS ball 1 and never moves backwards on replayed balls or older `GET /api/matches/demo` responses, plus `getPredictionLifecycleStatus` (`Submitted`, `Locked · In play`, `Scored`, and `Not played` when an innings ends early) and `findHighlightableLeaderboardName` (highlights own row only when the name is unique).
+  - Built `web/src/components/AuthModal.tsx` (modal `Sign in` / `Sign up` dialog opened on demand when trying to predict, returning to the same Predict context) and `web/src/components/PredictPanel.tsx` (in-flight submit lock, `409 PREDICTION_EXISTS` handling, preserved bucket across login without auto-submitting if the over locked meanwhile, live leaderboard updates via `GET` + WS `"type":"leaderboard"`), wired into `web/src/components/MatchCentre.tsx` while keeping `Chat` and `Ask` preview panels marked `"Not live yet"`.
+  - Added `web/tests/predictions.test.ts` testing `openOver` derivation/monotonicity, early innings end (`'not_played'`), unique leaderboard highlight, and `localStorage` session/per-user persistence.
+- **Local verification:**
+  - `npm run lint`, `npm test` (`14 passed` across 3 test files), `npx tsc --noEmit`, `npm run build` (clean).
+  - Live `360 x 640` Chrome verification against local `api/` (`SIMULATOR_ENABLED=true`): public initial load without login (`scrollWidth: 360`), clicked `6-10 runs` and `Sign in to Lock` -> `AuthModal` opened -> signed up new fan (`Fan_pcqyt`) -> returned to `Predict` and locked Over 1 (Innings 2) (`SUBMITTED`) -> reloaded page and confirmed session + submission persisted -> WS ball `0.1` immediately locked Over 1 (`LOCKED · IN PLAY`) and advanced UI to Over 2 (`OPEN`) without refresh -> waited for Over 1 completion (`1.0 ov`, `15/0`) and verified live WS leaderboard entry `#1 Fan_pcqyt You 3` (`SCORED`, `0` console/runtime errors).
+
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
   - Confirm hosted API health URL (`GET https://<render-service>.onrender.com/api/health`) returns `200 {"status":"ok"}` against Neon Postgres.
@@ -106,3 +116,4 @@
 - **Module 6 & 7 LLM:** Built with offline fallbacks (`LLM_API_KEY` empty by default, `vitest.config.ts` pins `LLM_API_KEY=""`, zero real LLM calls in tests). `LLM_MODEL` defaults to `gemini-3.5-flash-lite` (Gemini) or `openai/gpt-oss-20b` (Groq, updated per Groq deprecations docs). Verify with a real key once `LLM_API_KEY` is available.
 - **Module 7 commentary notation & grounding:** Commentary uses cricket `(completedOvers).(ball)` notation (e.g. `0.5`, `0.6`, `0.1` wide); `isCommentaryGrounded` rejects ungrounded numbers (including 1-based over notation), multi-line responses, or `> 160` characters. HTTP `429` puts commentary into cooldown without blocking Moderation or Ask; `BallMessage` includes stored `commentary` on `/balls` and WS replay; ambiguous batter matches list candidates instead of guessing.
 - **Test data safety:** Contract tests use unique UUID-based emails/matches and clean up only rows they insert; existing dev data is untouched.
+- **Web auth token storage (`localStorage`):** `web/src/lib/storage.ts` stores `{ token, user }` in `localStorage` so sessions persist across reloads without modifying `api/` Bearer auth. Trade-off: if the web app ever had an XSS bug, `localStorage` is readable by injected JavaScript; user-generated content (chat, names) must always render as plain text without raw HTML injection.

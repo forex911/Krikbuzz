@@ -1,5 +1,12 @@
 import { getApiBaseUrl } from './env';
-import type { ApiErrorBody, MatchDetail } from './types';
+import type {
+  ApiErrorBody,
+  LeaderboardEntry,
+  MatchDetail,
+  PredictionBucket,
+  PublicPrediction,
+  PublicUser,
+} from './types';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -53,4 +60,65 @@ export async function fetchDemoMatch(signal?: AbortSignal): Promise<MatchDetail>
     ...(signal ? { signal } : {}),
   });
   return res.match;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: PublicUser;
+}
+
+export async function signup(input: {
+  email: string;
+  password: string;
+  name: string;
+}): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function login(input: {
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchLeaderboard(
+  matchId = 'demo',
+  signal?: AbortSignal,
+): Promise<LeaderboardEntry[]> {
+  const res = await apiRequest<{ entries: LeaderboardEntry[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/leaderboard`,
+    {
+      cache: 'no-store',
+      ...(signal ? { signal } : {}),
+    },
+  );
+  return res.entries;
+}
+
+export async function submitPrediction(
+  matchId: string,
+  token: string,
+  input: { innings: number; over: number; bucket: PredictionBucket },
+): Promise<PublicPrediction> {
+  const res = await apiRequest<{ prediction: PublicPrediction }>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+  return res.prediction;
 }

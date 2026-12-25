@@ -8,23 +8,45 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { fetchDemoMatch } from '@/lib/api';
 import {
+  fetchDemoMatch,
+  fetchLeaderboard,
+  ApiError,
+  submitPrediction,
+  type AuthResponse,
+} from '@/lib/api';
+import {
+  advanceOpenOverFromBall,
+  advanceOpenOverFromMatch,
   attachCommentaryToMap,
   buildLiveAnnouncement,
   computeInitialSince,
   mergeBallIntoMap,
   toBallsNewestFirst,
+  type OpenOverState,
 } from '@/lib/ballStore';
-import { SAMPLE_CHAT, SAMPLE_LEADERBOARD } from '@/lib/sampleData';
-import type { BallMessage, ConnectionStatus, MatchDetail } from '@/lib/types';
-import { connectMatchSocket } from '@/lib/ws';
-import { BallFeed } from './BallFeed';
+import { SAMPLE_CHAT } from '@/lib/sampleData';
 import {
-  AskPreviewPanel,
-  ChatPreviewPanel,
-  PredictPreviewPanel,
-} from './PanelPreviews';
+  clearAuthSession,
+  loadAuthSession,
+  loadUserPredictions,
+  saveAuthSession,
+  saveUserPrediction,
+  type AuthSession,
+  type StoredPrediction,
+} from '@/lib/storage';
+import type {
+  BallMessage,
+  ConnectionStatus,
+  LeaderboardEntry,
+  MatchDetail,
+  PredictionBucket,
+} from '@/lib/types';
+import { connectMatchSocket } from '@/lib/ws';
+import { AuthModal } from './AuthModal';
+import { BallFeed } from './BallFeed';
+import { AskPreviewPanel, ChatPreviewPanel } from './PanelPreviews';
+import { PredictPanel } from './PredictPanel';
 import { Scoreboard } from './Scoreboard';
 
 type MobileTab = 'feed' | 'predict' | 'chat' | 'ask';
@@ -61,10 +83,36 @@ export function MatchCentre() {
   const [frozenCutoffSeq, setFrozenCutoffSeq] = useState<number | null>(null);
   const [pendingNewCount, setPendingNewCount] = useState(0);
   const [retryCounter, setRetryCounter] = useState(0);
+  const [openOverState, setOpenOverState] = useState<OpenOverState | null>(
+    null,
+  );
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+  const [leaderboardRetryCounter, setLeaderboardRetryCounter] = useState(0);
+
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [userPredictions, setUserPredictions] = useState<StoredPrediction[]>(
+    [],
+  );
+  const [selectedBucket, setSelectedBucket] = useState<PredictionBucket>('6-10');
+  const [isSubmittingPrediction, setIsSubmittingPrediction] = useState(false);
+  const [predictNotice, setPredictNotice] = useState<string | null>(null);
+  const [predictError, setPredictError] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authReasonMessage, setAuthReasonMessage] = useState<string | null>(
+    null,
+  );
 
   const highestSeqRef = useRef(0);
   const seenSeqsRef = useRef<Set<number>>(new Set());
   const frozenCutoffRef = useRef<number | null>(null);
+  const openOverStateRef = useRef<OpenOverState | null>(null);
+  const pendingPickRef = useRef<{
+    innings: number;
+    over: number;
+    bucket: PredictionBucket;
+  } | null>(null);
   const lastOverMarkerRef = useRef<{ innings: number; over: number } | null>(
     null,
   );
@@ -73,10 +121,61 @@ export function MatchCentre() {
     try {
       const updated = await fetchDemoMatch();
       setMatch(updated);
+      const nextOpen = advanceOpenOverFromMatch(
+        openOverStateRef.current,
+        updated.lastSeq,
+        updated.openOver,
+      );
+      openOverStateRef.current = nextOpen;
+      setOpenOverState(nextOpen);
     } catch {
       // Silent background refresh failure; live balls keep flowing.
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const savedSession = loadAuthSession();
+      if (savedSession) {
+        setAuthSession(savedSession);
+        setUserPredictions(loadUserPredictions(savedSession.user.id, 'demo'));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function loadBoard() {
+      setLeaderboardLoading(true);
+      setLeaderboardError(null);
+      try {
+        const entries = await fetchLeaderboard('demo', controller.signal);
+        if (!active) return;
+        setLeaderboard(entries);
+        setLeaderboardLoading(false);
+      } catch (err) {
+        if (!active || controller.signal.aborted) return;
+        setLeaderboardError(
+          err instanceof Error ? err.message : 'Failed to load leaderboard',
+        );
+        setLeaderboardLoading(false);
+      }
+    }
+
+    void loadBoard();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [retryCounter, leaderboardRetryCounter]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -93,6 +192,13 @@ export function MatchCentre() {
         if (!active) return;
 
         setMatch(initialMatch);
+        const initialOpen = advanceOpenOverFromMatch(
+          openOverStateRef.current,
+          initialMatch.lastSeq,
+          initialMatch.openOver,
+        );
+        openOverStateRef.current = initialOpen;
+        setOpenOverState(initialOpen);
         const startSince = computeInitialSince(initialMatch.lastSeq);
         highestSeqRef.current = startSince;
         seenSeqsRef.current.clear();
@@ -128,6 +234,19 @@ export function MatchCentre() {
               }
 
               setBallsBySeq((prev) => mergeBallIntoMap(prev, message).next);
+
+              const currentOpen = openOverStateRef.current;
+              if (currentOpen) {
+                const nextOpen = advanceOpenOverFromBall(currentOpen, message);
+                if (
+                  nextOpen.seq !== currentOpen.seq ||
+                  nextOpen.openOver.innings !== currentOpen.openOver.innings ||
+                  nextOpen.openOver.overNo !== currentOpen.openOver.overNo
+                ) {
+                  openOverStateRef.current = nextOpen;
+                  setOpenOverState(nextOpen);
+                }
+              }
 
               if (
                 isNew &&
@@ -165,6 +284,10 @@ export function MatchCentre() {
               setBallsBySeq((prev) =>
                 attachCommentaryToMap(prev, message.ballSeq, message.text),
               );
+            } else if (message.type === 'leaderboard') {
+              setLeaderboard(message.entries);
+              setLeaderboardError(null);
+              setLeaderboardLoading(false);
             }
           },
         });
@@ -218,6 +341,171 @@ export function MatchCentre() {
     }
     return allBallsNewestFirst.filter((b) => b.seq <= frozenCutoffSeq);
   }, [allBallsNewestFirst, frozenCutoffSeq]);
+
+  const currentOpenOver = openOverState?.openOver ??
+    match?.openOver ?? { innings: 1, overNo: 1 };
+
+  const executePredictionSubmit = useCallback(
+    async (
+      session: AuthSession,
+      innings: number,
+      over: number,
+      bucket: PredictionBucket,
+    ): Promise<void> => {
+      setIsSubmittingPrediction(true);
+      setPredictError(null);
+      setPredictNotice(null);
+
+      try {
+        const prediction = await submitPrediction('demo', session.token, {
+          innings,
+          over,
+          bucket,
+        });
+        const nextList = saveUserPrediction(session.user.id, 'demo', {
+          innings: prediction.innings,
+          over: prediction.over,
+          bucket: prediction.bucket,
+          submittedAt: prediction.createdAt,
+        });
+        setUserPredictions(nextList);
+        setPredictNotice(
+          `Locked ${prediction.bucket} runs for Over ${prediction.over} (Innings ${prediction.innings}).`,
+        );
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.status === 401) {
+            clearAuthSession();
+            setAuthSession(null);
+            setUserPredictions([]);
+            pendingPickRef.current = { innings, over, bucket };
+            setAuthReasonMessage(
+              'Your session expired. Sign in again to submit your prediction.',
+            );
+            setAuthModalOpen(true);
+            return;
+          }
+          if (err.status === 409 && err.code === 'PREDICTION_EXISTS') {
+            const nextList = saveUserPrediction(session.user.id, 'demo', {
+              innings,
+              over,
+              bucket,
+              submittedAt: new Date().toISOString(),
+            });
+            setUserPredictions(nextList);
+            setPredictNotice(
+              `Prediction for Over ${over} was already submitted on this account.`,
+            );
+            return;
+          }
+          if (
+            err.status === 409 &&
+            (err.code === 'OVER_NOT_OPEN' || err.code === 'MATCH_FINISHED')
+          ) {
+            setPredictError(err.message);
+            void refreshMatchState();
+            return;
+          }
+          setPredictError(err.message);
+        } else {
+          setPredictError('Network error while submitting prediction.');
+        }
+      } finally {
+        setIsSubmittingPrediction(false);
+      }
+    },
+    [refreshMatchState],
+  );
+
+  const handleSubmitPredictionClick = (): void => {
+    const liveOpen = openOverStateRef.current?.openOver ?? currentOpenOver;
+    setPredictError(null);
+    setPredictNotice(null);
+
+    if (!authSession) {
+      pendingPickRef.current = {
+        innings: liveOpen.innings,
+        over: liveOpen.overNo,
+        bucket: selectedBucket,
+      };
+      setAuthReasonMessage(
+        `Sign in or sign up to lock ${selectedBucket} runs for Over ${liveOpen.overNo}.`,
+      );
+      setAuthModalOpen(true);
+      return;
+    }
+
+    void executePredictionSubmit(
+      authSession,
+      liveOpen.innings,
+      liveOpen.overNo,
+      selectedBucket,
+    );
+  };
+
+  const handleAuthenticated = (auth: AuthResponse): void => {
+    const nextSession: AuthSession = { token: auth.token, user: auth.user };
+    saveAuthSession(nextSession);
+    setAuthSession(nextSession);
+    const stored = loadUserPredictions(auth.user.id, 'demo');
+    setUserPredictions(stored);
+    setAuthModalOpen(false);
+    setAuthReasonMessage(null);
+    setPredictError(null);
+
+    const pending = pendingPickRef.current;
+    pendingPickRef.current = null;
+
+    if (!pending) {
+      setPredictNotice(`Signed in as ${auth.user.name}.`);
+      return;
+    }
+
+    setSelectedBucket(pending.bucket);
+    const liveOpen = openOverStateRef.current?.openOver ?? currentOpenOver;
+
+    if (
+      pending.innings !== liveOpen.innings ||
+      pending.over !== liveOpen.overNo
+    ) {
+      setPredictNotice(
+        `Over ${pending.over} (Inn ${pending.innings}) locked while you signed in. Selected Over ${liveOpen.overNo} with your ${pending.bucket} runs pick ready.`,
+      );
+      return;
+    }
+
+    const alreadyRecorded = stored.some(
+      (p) => p.innings === pending.innings && p.over === pending.over,
+    );
+    if (alreadyRecorded) {
+      setPredictNotice(
+        `Signed in as ${auth.user.name}. Your prediction for Over ${pending.over} is already submitted.`,
+      );
+      return;
+    }
+
+    void executePredictionSubmit(
+      nextSession,
+      pending.innings,
+      pending.over,
+      pending.bucket,
+    );
+  };
+
+  const handleOpenAuth = (): void => {
+    pendingPickRef.current = null;
+    setAuthReasonMessage(null);
+    setAuthModalOpen(true);
+  };
+
+  const handleLogout = (): void => {
+    clearAuthSession();
+    pendingPickRef.current = null;
+    setAuthSession(null);
+    setUserPredictions([]);
+    setPredictError(null);
+    setPredictNotice('Signed out. Watching remains public.');
+  };
 
   const handleJumpToLatest = (): void => {
     frozenCutoffRef.current = null;
@@ -337,9 +625,28 @@ export function MatchCentre() {
             className="lg:hidden"
           >
             {mobileTab === 'predict' && (
-              <PredictPreviewPanel
-                openOver={match?.openOver ?? { innings: 1, overNo: 1 }}
-                leaderboard={SAMPLE_LEADERBOARD}
+              <PredictPanel
+                openOver={currentOpenOver}
+                ballsNewestFirst={allBallsNewestFirst}
+                user={authSession?.user ?? null}
+                selectedBucket={selectedBucket}
+                onSelectBucket={(bucket) => {
+                  setSelectedBucket(bucket);
+                  setPredictError(null);
+                }}
+                userPredictions={userPredictions}
+                isSubmitting={isSubmittingPrediction}
+                noticeMessage={predictNotice}
+                errorMessage={predictError}
+                onSubmitPrediction={handleSubmitPredictionClick}
+                onOpenAuth={handleOpenAuth}
+                onLogout={handleLogout}
+                leaderboard={leaderboard}
+                leaderboardLoading={leaderboardLoading}
+                leaderboardError={leaderboardError}
+                onRetryLeaderboard={() =>
+                  setLeaderboardRetryCounter((n) => n + 1)
+                }
               />
             )}
             {mobileTab === 'chat' && (
@@ -398,9 +705,28 @@ export function MatchCentre() {
               aria-labelledby={`side-tab-${sideTab}`}
             >
               {sideTab === 'predict' && (
-                <PredictPreviewPanel
-                  openOver={match?.openOver ?? { innings: 1, overNo: 1 }}
-                  leaderboard={SAMPLE_LEADERBOARD}
+                <PredictPanel
+                  openOver={currentOpenOver}
+                  ballsNewestFirst={allBallsNewestFirst}
+                  user={authSession?.user ?? null}
+                  selectedBucket={selectedBucket}
+                  onSelectBucket={(bucket) => {
+                    setSelectedBucket(bucket);
+                    setPredictError(null);
+                  }}
+                  userPredictions={userPredictions}
+                  isSubmitting={isSubmittingPrediction}
+                  noticeMessage={predictNotice}
+                  errorMessage={predictError}
+                  onSubmitPrediction={handleSubmitPredictionClick}
+                  onOpenAuth={handleOpenAuth}
+                  onLogout={handleLogout}
+                  leaderboard={leaderboard}
+                  leaderboardLoading={leaderboardLoading}
+                  leaderboardError={leaderboardError}
+                  onRetryLeaderboard={() =>
+                    setLeaderboardRetryCounter((n) => n + 1)
+                  }
                 />
               )}
               {sideTab === 'chat' && (
@@ -411,6 +737,17 @@ export function MatchCentre() {
           </div>
         </aside>
       </main>
+
+      <AuthModal
+        open={authModalOpen}
+        reasonMessage={authReasonMessage}
+        onClose={() => {
+          pendingPickRef.current = null;
+          setAuthModalOpen(false);
+          setAuthReasonMessage(null);
+        }}
+        onAuthenticated={handleAuthenticated}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { formatCricketBallNotation, getBallChipInfo } from './format';
-import type { BallMessage } from './types';
+import type { StoredPrediction } from './storage';
+import type { BallMessage, LeaderboardEntry, OpenOver } from './types';
 
 export const INITIAL_REPLAY_WINDOW = 60;
 export const MAX_BALLS_IN_MEMORY = 200;
@@ -20,7 +21,6 @@ export function mergeBallIntoMap(
   const next = new Map(current);
 
   if (existing) {
-    // Keep any already-attached commentary if the replayed/duplicate ball didn't carry it yet.
     const merged: BallMessage =
       incoming.commentary === null && existing.commentary !== null
         ? { ...incoming, commentary: existing.commentary }
@@ -69,4 +69,172 @@ export function buildLiveAnnouncement(ball: BallMessage): string {
   const notation = formatCricketBallNotation(ball.over, ball.ball);
   const chip = getBallChipInfo(ball);
   return `${notation} ${ball.bowler} to ${ball.batter}, ${chip.ariaLabel}. Score ${ball.score.runs} for ${ball.score.wickets}.`;
+}
+
+export function compareOpenOver(a: OpenOver, b: OpenOver): number {
+  if (a.innings !== b.innings) {
+    return a.innings - b.innings;
+  }
+  return a.overNo - b.overNo;
+}
+
+export function parseOversToLegalBalls(oversStr: string): number {
+  const [completedPart, ballsPart] = oversStr.split('.');
+  const completed = Number.parseInt(completedPart ?? '0', 10);
+  const balls = Number.parseInt(ballsPart ?? '0', 10);
+  if (!Number.isFinite(completed) || !Number.isFinite(balls)) {
+    return 0;
+  }
+  return completed * 6 + balls;
+}
+
+export function deriveOpenOverFromBall(ball: BallMessage): OpenOver {
+  const legalBalls = parseOversToLegalBalls(ball.score.overs);
+  const inningsEnded = legalBalls >= 120 || ball.score.wickets >= 10;
+
+  if (inningsEnded) {
+    return { innings: ball.innings + 1, overNo: 1 };
+  }
+
+  if (ball.extraType === null && legalBalls > 0 && legalBalls % 6 === 0) {
+    return { innings: ball.innings, overNo: legalBalls / 6 + 1 };
+  }
+
+  if (ball.over < 20) {
+    return { innings: ball.innings, overNo: ball.over + 1 };
+  }
+
+  return { innings: ball.innings + 1, overNo: 1 };
+}
+
+export interface OpenOverState {
+  openOver: OpenOver;
+  seq: number;
+}
+
+export function advanceOpenOverFromBall(
+  current: OpenOverState,
+  ball: BallMessage,
+): OpenOverState {
+  // Derive strictly from the highest seq ball seen; never move openOver backwards.
+  if (ball.seq < current.seq) {
+    return current;
+  }
+
+  const candidate = deriveOpenOverFromBall(ball);
+  if (compareOpenOver(candidate, current.openOver) < 0) {
+    return current;
+  }
+
+  return { openOver: candidate, seq: ball.seq };
+}
+
+export function advanceOpenOverFromMatch(
+  current: OpenOverState | null,
+  matchLastSeq: number,
+  matchOpenOver: OpenOver,
+): OpenOverState {
+  if (!current) {
+    return { openOver: matchOpenOver, seq: matchLastSeq };
+  }
+
+  // Ignore stale GET responses behind the highest WS seq or backwards openOver.
+  if (matchLastSeq < current.seq) {
+    return current;
+  }
+
+  if (compareOpenOver(matchOpenOver, current.openOver) < 0) {
+    return current;
+  }
+
+  return { openOver: matchOpenOver, seq: matchLastSeq };
+}
+
+export type PredictionLifecycleStatus = 'open' | 'locked' | 'scored' | 'not_played';
+
+export function getPredictionLifecycleStatus(
+  prediction: StoredPrediction,
+  openOver: OpenOver,
+  ballsNewestFirst: readonly BallMessage[],
+): PredictionLifecycleStatus {
+  const cmp = compareOpenOver(
+    { innings: prediction.innings, overNo: prediction.over },
+    openOver,
+  );
+
+  if (cmp >= 0) {
+    return 'open';
+  }
+
+  const ballsInPredInnings = ballsNewestFirst.filter(
+    (b) => b.innings === prediction.innings,
+  );
+  const ballsInPredOver = ballsInPredInnings.filter(
+    (b) => b.over === prediction.over,
+  );
+
+  if (prediction.innings < openOver.innings) {
+    if (ballsInPredOver.length === 0) {
+      if (ballsInPredInnings.length > 0) {
+        let minOver = Infinity;
+        let maxOver = 0;
+        for (const b of ballsInPredInnings) {
+          if (b.over < minOver) minOver = b.over;
+          if (b.over > maxOver) maxOver = b.over;
+        }
+        if (prediction.over > maxOver) {
+          return 'not_played';
+        }
+        if (prediction.over < minOver) {
+          return 'scored';
+        }
+        return 'not_played';
+      }
+      // Innings scrolled completely out of the 200-ball buffer.
+      return 'scored';
+    }
+  }
+
+  if (ballsInPredOver.length > 0) {
+    const latestOverBall = ballsInPredOver[0];
+    if (latestOverBall) {
+      const legalBalls = parseOversToLegalBalls(latestOverBall.score.overs);
+      const inningsEnded =
+        legalBalls >= 120 || latestOverBall.score.wickets >= 10;
+      const overCompleted =
+        latestOverBall.extraType === null &&
+        legalBalls > 0 &&
+        legalBalls % 6 === 0;
+      const laterOverStarted =
+        openOver.innings > prediction.innings ||
+        openOver.overNo > prediction.over + 1;
+
+      if (overCompleted || inningsEnded || laterOverStarted) {
+        return 'scored';
+      }
+    }
+    return 'locked';
+  }
+
+  // Same innings: openOver = activeOver + 1 while activeOver is being bowled.
+  if (
+    prediction.innings === openOver.innings &&
+    prediction.over === openOver.overNo - 1
+  ) {
+    return 'locked';
+  }
+
+  return 'scored';
+}
+
+export function findHighlightableLeaderboardName(
+  entries: readonly LeaderboardEntry[],
+  currentUserName: string | null | undefined,
+): string | null {
+  if (!currentUserName) {
+    return null;
+  }
+  const matches = entries.filter((entry) => entry.name === currentUserName);
+  // Highlight only when the name maps unambiguously to a single row.
+  return matches.length === 1 ? currentUserName : null;
 }
