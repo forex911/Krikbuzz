@@ -11,6 +11,7 @@ import { seedAdmin } from '../../src/modules/auth/auth.service.js';
 import type { BallMessage } from '../../src/modules/balls/ball.serializer.js';
 import { getBallsSinceBatch } from '../../src/modules/balls/balls.repository.js';
 import { createLlmAdapter } from '../../src/llm/adapter.js';
+import { createAiService } from '../../src/modules/ai/ai.service.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
 import { createChatService } from '../../src/modules/chat/chat.service.js';
 import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
@@ -46,6 +47,11 @@ describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const loginRes = await request(app).post('/api/auth/login').send({
       email: adminEmail,
@@ -91,6 +97,11 @@ describe('Module 4 contract: /ws replay, 50-client fan-out, concurrent /simulate
       ballsService,
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({

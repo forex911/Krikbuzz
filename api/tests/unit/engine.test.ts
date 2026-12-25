@@ -239,6 +239,7 @@ describe('cricket engine, serializer, ?since= schema, and simulator loop', () =>
       extras: 1,
       extraType: 'noball',
       wicket: false,
+      commentary: null,
       createdAt: '2026-12-25T00:00:00.000Z',
       score: {
         runs: 61,

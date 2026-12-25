@@ -9,6 +9,7 @@ import { checkDbHealth, closePool, createPool, type DbPool } from '../../src/db/
 import { createApp } from '../../src/http/app.js';
 import { seedAdmin, signup } from '../../src/modules/auth/auth.service.js';
 import { createLlmAdapter } from '../../src/llm/adapter.js';
+import { createAiService } from '../../src/modules/ai/ai.service.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
 import { createChatService } from '../../src/modules/chat/chat.service.js';
 import {
@@ -57,6 +58,11 @@ describe('Module 5 contract: predictions, locks, scoring, leaderboard, and rollb
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const loginRes = await request(app).post('/api/auth/login').send({
       email: adminEmail,
@@ -117,6 +123,11 @@ describe('Module 5 contract: predictions, locks, scoring, leaderboard, and rollb
       ballsService,
       predictionsService,
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     const unauth = await request(app)
@@ -189,6 +200,11 @@ describe('Module 5 contract: predictions, locks, scoring, leaderboard, and rollb
       ballsService,
       predictionsService,
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     for (let i = 0; i < 6; i++) {
@@ -255,6 +271,11 @@ describe('Module 5 contract: predictions, locks, scoring, leaderboard, and rollb
       ballsService,
       predictionsService: slowLeaderboardService,
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({ server, db: pool });
@@ -410,6 +431,11 @@ describe('Module 5 contract: predictions, locks, scoring, leaderboard, and rollb
       ballsService,
       predictionsService,
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     // Bowl over 1 (6 balls)

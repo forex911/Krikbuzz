@@ -9,6 +9,7 @@ import { checkDbHealth, closePool, createPool, type DbPool } from '../../src/db/
 import { createApp } from '../../src/http/app.js';
 import { createUserRateLimiter } from '../../src/http/middleware/rateLimit.js';
 import type { LlmAdapter, ModerationResult } from '../../src/llm/adapter.js';
+import { createAiService } from '../../src/modules/ai/ai.service.js';
 import { signup } from '../../src/modules/auth/auth.service.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
 import { createChatService } from '../../src/modules/chat/chat.service.js';
@@ -72,7 +73,15 @@ describe('Module 6 contract: fan chat rate limit, moderation, WS broadcast, and 
       }
       return { allowed: true, source: 'llm' };
     });
-    const mockLlm: LlmAdapter = { moderateText };
+    const mockLlm: LlmAdapter = {
+      moderateText,
+      async generateCommentary() {
+        return { text: 'stub commentary', source: 'fallback' };
+      },
+      async classifyAsk() {
+        return { intent: { intent: 'unsupported' }, source: 'fallback' };
+      },
+    };
 
     const chatService = createChatService({ db: pool, llmAdapter: mockLlm });
     const app = createApp({
@@ -83,6 +92,11 @@ describe('Module 6 contract: fan chat rate limit, moderation, WS broadcast, and 
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService,
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: mockLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({ server, db: pool });
@@ -219,6 +233,11 @@ describe('Module 6 contract: fan chat rate limit, moderation, WS broadcast, and 
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: downAdapter }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: downAdapter,
+        broadcastCommentary: () => undefined,
+      }),
       chatRateLimit: createUserRateLimiter({
         maxRequests: 5,
         windowMs: 10_000,

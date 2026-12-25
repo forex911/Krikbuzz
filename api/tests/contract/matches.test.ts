@@ -8,6 +8,7 @@ import { createApp } from '../../src/http/app.js';
 import { seedAdmin, signup } from '../../src/modules/auth/auth.service.js';
 import type { BallMessage } from '../../src/modules/balls/ball.serializer.js';
 import { createLlmAdapter } from '../../src/llm/adapter.js';
+import { createAiService } from '../../src/modules/ai/ai.service.js';
 import { createBallsService, type BallCommittedEvent } from '../../src/modules/balls/balls.service.js';
 import { createChatService } from '../../src/modules/chat/chat.service.js';
 import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
@@ -57,6 +58,11 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const loginRes = await request(app).post('/api/auth/login').send({
       email: adminEmail,
@@ -99,6 +105,11 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     const listRes = await request(app).get('/api/matches');
@@ -141,6 +152,11 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     const unauth = await request(app).post(`/api/matches/${matchId}/simulate`);
@@ -184,6 +200,11 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
       ballsService,
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     const simulated = await Promise.all([

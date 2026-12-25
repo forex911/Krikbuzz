@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express, { type Express, type RequestHandler } from 'express';
+import { createAiRouter } from '../modules/ai/ai.routes.js';
+import type { AiService } from '../modules/ai/ai.service.js';
 import type { AuthDb } from '../modules/auth/auth.repository.js';
 import { createAuthRouter } from '../modules/auth/auth.routes.js';
 import { createBallsRouter } from '../modules/balls/balls.routes.js';
@@ -22,6 +24,7 @@ export interface AppDependencies {
   ballsService: BallsService;
   predictionsService: PredictionsService;
   chatService: ChatService;
+  aiService: AiService;
   chatRateLimit?: RequestHandler;
 }
 
@@ -74,6 +77,13 @@ export function createApp(deps: AppDependencies): Express {
       chatService: deps.chatService,
       requireAuth,
       chatRateLimit,
+    }),
+  );
+  app.use(
+    '/api/matches',
+    createAiRouter({
+      aiService: deps.aiService,
+      requireAuth,
     }),
   );
 

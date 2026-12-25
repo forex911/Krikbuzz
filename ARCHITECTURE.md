@@ -50,7 +50,7 @@ Each match has one serial queue, shared by the simulator and /simulate, so balls
 Message types: ball, commentary, chat, leaderboard. Only ball messages use "type":"ball".
 
     {"type":"ball","seq":42,"innings":1,"over":7,"ball":3,"batter":"","bowler":"",
-     "runs":4,"extras":0,"extraType":null,"wicket":false,"createdAt":"2026-12-25T00:00:00.000Z",
+     "runs":4,"extras":0,"extraType":null,"wicket":false,"commentary":null,"createdAt":"2026-12-25T00:00:00.000Z",
      "score":{"runs":61,"wickets":2,"overs":"6.3","runRate":9.38}}
 
 Replay on connect:

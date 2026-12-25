@@ -13,6 +13,28 @@ export interface LlmProvider {
   generateJson(request: LlmJsonRequest): Promise<unknown>;
 }
 
+export class LlmRateLimitError extends Error {
+  readonly status = 429;
+  readonly retryAfterMs: number | undefined;
+
+  constructor(message: string, retryAfterMs?: number) {
+    super(message);
+    this.name = 'LlmRateLimitError';
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+function parseRetryAfterMs(headerValue: string | null): number | undefined {
+  if (!headerValue) {
+    return undefined;
+  }
+  const seconds = Number(headerValue.trim());
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.ceil(seconds * 1000);
+  }
+  return undefined;
+}
+
 interface GeminiResponseShape {
   candidates?: Array<{
     content?: {
@@ -73,6 +95,13 @@ export function createLlmProvider(deps: {
             signal: controller.signal,
           });
 
+          if (response.status === 429) {
+            throw new LlmRateLimitError(
+              'Gemini HTTP 429',
+              parseRetryAfterMs(response.headers.get('retry-after')),
+            );
+          }
+
           if (!response.ok) {
             throw new Error(`Gemini HTTP ${response.status}`);
           }
@@ -117,6 +146,13 @@ export function createLlmProvider(deps: {
           }),
           signal: controller.signal,
         });
+
+        if (response.status === 429) {
+          throw new LlmRateLimitError(
+            'Groq HTTP 429',
+            parseRetryAfterMs(response.headers.get('retry-after')),
+          );
+        }
 
         if (!response.ok) {
           throw new Error(`Groq HTTP ${response.status}`);

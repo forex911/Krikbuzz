@@ -12,6 +12,7 @@ import { requireRole } from '../../src/http/middleware/role.js';
 import { createAuthRouter } from '../../src/modules/auth/auth.routes.js';
 import { seedAdmin } from '../../src/modules/auth/auth.service.js';
 import { createLlmAdapter } from '../../src/llm/adapter.js';
+import { createAiService } from '../../src/modules/ai/ai.service.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
 import { createChatService } from '../../src/modules/chat/chat.service.js';
 import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
@@ -76,6 +77,11 @@ describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () 
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const protectedApp = buildTestApp();
     const email = uniqueEmail('role-test');
@@ -131,6 +137,11 @@ describe('Module 2 contract: /api/auth signup, login, roles, and seedAdmin', () 
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const email = uniqueEmail('dup');
 

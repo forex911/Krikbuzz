@@ -4,6 +4,7 @@ import { getEnv } from './config/env.js';
 import { checkDbHealth, closePool, createPool } from './db/pool.js';
 import { createApp } from './http/app.js';
 import { createLlmAdapter } from './llm/adapter.js';
+import { createAiService } from './modules/ai/ai.service.js';
 import { seedAdmin } from './modules/auth/auth.service.js';
 import { createBallsService } from './modules/balls/balls.service.js';
 import { createChatService } from './modules/chat/chat.service.js';
@@ -38,6 +39,15 @@ async function startServer(): Promise<void> {
   const predictionsService = createPredictionsService({ pool });
   const chatService = createChatService({ db: pool, llmAdapter });
 
+  const server = http.createServer();
+  const hub = createRealtimeHub({ server, db: pool });
+
+  const aiService = createAiService({
+    db: pool,
+    llmAdapter,
+    broadcastCommentary: (matchId, message) => hub.broadcast(matchId, message),
+  });
+
   const app = createApp({
     webOrigin: env.WEB_ORIGIN,
     checkDbHealth: () => checkDbHealth(pool),
@@ -46,20 +56,21 @@ async function startServer(): Promise<void> {
     ballsService,
     predictionsService,
     chatService,
+    aiService,
   });
+  server.on('request', app);
 
-  const server = http.createServer(app);
-  const hub = createRealtimeHub({ server, db: pool });
   const publishLeaderboard = createLeaderboardPublisher({
     predictionsService,
     broadcast: (matchId, message) => hub.broadcast(matchId, message),
   });
 
-  ballsService.onBallCommitted(({ matchId, ball, overScored }) => {
-    hub.broadcast(matchId, ball);
-    if (overScored) {
-      publishLeaderboard(matchId);
+  ballsService.onBallCommitted((event) => {
+    hub.broadcast(event.matchId, event.ball);
+    if (event.overScored) {
+      publishLeaderboard(event.matchId);
     }
+    aiService.enqueueCommentary(event);
   });
 
   chatService.onChatMessage((matchId, message) => {
@@ -90,6 +101,7 @@ async function startServer(): Promise<void> {
       if (simulatorLoop !== null) {
         await simulatorLoop.stop();
       }
+      await aiService.drain();
       await hub.close();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());

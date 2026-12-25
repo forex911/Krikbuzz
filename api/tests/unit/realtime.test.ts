@@ -106,6 +106,7 @@ function makeBallMessage(seq: number): BallMessage {
     extras: 0,
     extraType: null,
     wicket: false,
+    commentary: null,
     createdAt: '2026-12-25T00:00:00.000Z',
     score: { runs: seq, wickets: 0, overs: `0.${seq}`, runRate: 6 },
   };

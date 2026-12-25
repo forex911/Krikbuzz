@@ -8,7 +8,7 @@ import {
 import { matchExists } from '../matches/matches.repository.js';
 import { scoreCompletedOverInTx } from '../predictions/predictions.service.js';
 import { MatchQueue } from './ball.queue.js';
-import { serializeBall, type BallMessage } from './ball.serializer.js';
+import { serializeBall, type BallMessage, type WicketType } from './ball.serializer.js';
 import {
   getBallsSince,
   getLatestBallSnapshot,
@@ -21,6 +21,7 @@ import {
 export interface BallCommittedEvent {
   matchId: string;
   ball: BallMessage;
+  wicketType: WicketType;
   overEnded: boolean;
   inningsEnded: boolean;
   overScored: boolean;
@@ -126,6 +127,7 @@ export function createBallsService(deps: {
           committedEvent = {
             matchId,
             ball: serializeBall(inserted),
+            wicketType: applied.wicketType,
             overEnded: applied.overEnded,
             inningsEnded: applied.inningsEnded,
             overScored,

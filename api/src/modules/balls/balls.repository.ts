@@ -203,3 +203,21 @@ export async function insertBall(
   }
   return inserted;
 }
+
+export async function setBallCommentaryOnce(
+  db: BallsQueryable,
+  matchId: string,
+  seq: number,
+  commentary: string,
+): Promise<boolean> {
+  const result = await db.query<{ seq: number }>(
+    `
+    UPDATE balls
+    SET commentary = $3
+    WHERE match_id = $1 AND seq = $2 AND commentary IS NULL
+    RETURNING seq
+    `,
+    [matchId, seq, commentary],
+  );
+  return result.rows.length > 0;
+}

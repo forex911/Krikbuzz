@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createApp } from '../../src/http/app.js';
 import { AppError, errorHandler, notFoundHandler } from '../../src/http/middleware/errors.js';
 import { validate, type ValidatedData } from '../../src/http/middleware/validate.js';
+import type { AiService } from '../../src/modules/ai/ai.service.js';
 import type { BallsService } from '../../src/modules/balls/balls.service.js';
 import type { ChatService } from '../../src/modules/chat/chat.service.js';
 import type { PredictionsService } from '../../src/modules/predictions/predictions.service.js';
@@ -44,6 +45,13 @@ const stubChatService: ChatService = {
     return () => undefined;
   },
 };
+const stubAiService: AiService = {
+  enqueueCommentary() {},
+  async askMatch() {
+    return 'stub';
+  },
+  async drain() {},
+};
 const testJwtSecret = 'test-jwt-secret-at-least-16-chars';
 
 describe('HTTP error & validation middleware', () => {
@@ -56,6 +64,7 @@ describe('HTTP error & validation middleware', () => {
       ballsService: stubBallsService,
       predictionsService: stubPredictionsService,
       chatService: stubChatService,
+      aiService: stubAiService,
     });
 
     const res = await request(app).get('/api/does-not-exist');
@@ -77,6 +86,7 @@ describe('HTTP error & validation middleware', () => {
       ballsService: stubBallsService,
       predictionsService: stubPredictionsService,
       chatService: stubChatService,
+      aiService: stubAiService,
     });
 
     const allowed = await request(app)

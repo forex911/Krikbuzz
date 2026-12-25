@@ -10,6 +10,7 @@ import { runMigrations } from '../../src/db/migrate.js';
 import { checkDbHealth, closePool, createPool, type DbPool } from '../../src/db/pool.js';
 import { createApp } from '../../src/http/app.js';
 import { createLlmAdapter } from '../../src/llm/adapter.js';
+import { createAiService } from '../../src/modules/ai/ai.service.js';
 import { createBallsService } from '../../src/modules/balls/balls.service.js';
 import { createChatService } from '../../src/modules/chat/chat.service.js';
 import { createPredictionsService } from '../../src/modules/predictions/predictions.service.js';
@@ -43,6 +44,11 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     const res = await request(app).get('/api/health');
@@ -61,6 +67,11 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
 
     const res = await request(app).get('/api/health');
@@ -98,6 +109,11 @@ describe('Module 1 & 4 baseline contract: /api/health, /ws, and Postgres integra
       ballsService: createBallsService({ pool }),
       predictionsService: createPredictionsService({ pool }),
       chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
     });
     const server = http.createServer(app);
     const hub = createRealtimeHub({ server, db: pool });
