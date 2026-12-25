@@ -4,6 +4,9 @@ dist/
 .env.local
 api/.env
 api/.env.local
+web/.env.local
+web/.next/
+web/out/
 *.log
 coverage/
 .DS_Store

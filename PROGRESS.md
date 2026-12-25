@@ -1,8 +1,8 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** Backend modules `01-setup` through `07-ai` + backend parts of `09-proof` complete locally
-- **Scope:** Backend only (`api/`, `api/migrations/`, `docker-compose.yml`, `README.md`, `WALKTHROUGH.md`, `PROGRESS.md`). `web/` does not exist and was never created or modified.
+- **Active Module:** Module 8 (`08-ui`) Step 1 complete locally; awaiting `"next"` for Step 2
+- **Scope:** Full-stack (`api/` complete, `web/` Step 1 built). `api/` was not modified during `web/` work.
 
 ## Completed Modules
 ### Module 1: `01-setup`
@@ -55,6 +55,16 @@
   - `WALKTHROUGH.md` (concise revision guide covering replay, grounded stats/anti-hallucination, and estimated 100,000-fan bottlenecks + follow-up Q&As).
 - **Local verification:**
   - `npm run lint`, `npm test` (`78 passed` across 17 test files), `npm run build`, full git-history secret scan (`0` tracked secret files, `0` real secret pattern matches), and fresh-clone `npm ci && npm run migrate && npm run lint && npm test && npm run build`.
+
+### Module 8 (`08-ui`) — Step 1: Scaffold, Design Tokens & Static Screen
+- **What was built:**
+  - Replaced `docs/modules/08-ui.md` with the 5-step "Night match broadcast" spec.
+  - Scaffolded `web/` (Next.js 16, React 19, strict TypeScript, Tailwind CSS v4, Vitest, ESLint 9 flat config, `.env.example`, self-hosted `next/font/google` for `Barlow_Condensed`, `Plus_Jakarta_Sans`, and `JetBrains_Mono`).
+  - Implemented design tokens in `web/src/app/globals.css` (deep dark canvas, electric cyan `--accent` reserved for live status/focus/primary actions, distinct emerald `4` and gold `6` treatments, crimson `--wicket-*` reserved strictly for wickets, reduced-motion-safe animations).
+  - Built `web/src/lib/types.ts`, `format.ts`, `sampleData.ts` (using `"demo"` match `MUM` vs `DEL` teams and simulator player names, explicitly marked as sample data) and components `BallChip`, `Scoreboard` (compact 186 px sticky header on 360x640), `BallFeed`, `PanelPreviews`, `MatchCentre`, and `web/tests/format.test.ts`.
+- **Local verification:**
+  - `npm run lint`, `npm test` (`3 passed`), `npx tsc --noEmit`, `npm run build` (clean).
+  - Headless Chrome verification at `360x640` (`scrollWidth: 360`, sticky top height `186 px` leaving `455 px` for content, `0` external font links, `0` console errors, keyboard `ArrowRight` tab + focus transition verified) and `1280x800` desktop (`scrollWidth: 1265`, 2-column layout), with local API healthy on `:3001`.
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
