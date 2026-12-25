@@ -9,9 +9,12 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  ApiError,
+  askMatchQuestion,
+  fetchChatMessages,
   fetchDemoMatch,
   fetchLeaderboard,
-  ApiError,
+  sendChatMessage,
   submitPrediction,
   type AuthResponse,
 } from '@/lib/api';
@@ -25,7 +28,12 @@ import {
   toBallsNewestFirst,
   type OpenOverState,
 } from '@/lib/ballStore';
-import { SAMPLE_CHAT } from '@/lib/sampleData';
+import {
+  ASK_MAX_CHARS,
+  CHAT_MAX_CHARS,
+  mergeChatMessages,
+  type AskQaEntry,
+} from '@/lib/chatStore';
 import {
   clearAuthSession,
   loadAuthSession,
@@ -41,16 +49,28 @@ import type {
   LeaderboardEntry,
   MatchDetail,
   PredictionBucket,
+  PublicChatMessage,
 } from '@/lib/types';
 import { connectMatchSocket } from '@/lib/ws';
+import { AskPanel } from './AskPanel';
 import { AuthModal } from './AuthModal';
 import { BallFeed } from './BallFeed';
-import { AskPreviewPanel, ChatPreviewPanel } from './PanelPreviews';
+import { ChatPanel } from './ChatPanel';
 import { PredictPanel } from './PredictPanel';
 import { Scoreboard } from './Scoreboard';
 
 type MobileTab = 'feed' | 'predict' | 'chat' | 'ask';
 type SideTab = 'predict' | 'chat' | 'ask';
+
+type PendingAuthAction =
+  | {
+      kind: 'predict';
+      innings: number;
+      over: number;
+      bucket: PredictionBucket;
+    }
+  | { kind: 'chat'; text: string }
+  | { kind: 'ask'; question: string };
 
 const MOBILE_TABS: ReadonlyArray<{ id: MobileTab; label: string }> = [
   { id: 'feed', label: 'Feed' },
@@ -104,15 +124,26 @@ export function MatchCentre() {
     null,
   );
 
+  const [chatMessages, setChatMessages] = useState<PublicChatMessage[]>([]);
+  const [chatLoading, setChatLoading] = useState(true);
+  const [chatLoadError, setChatLoadError] = useState<string | null>(null);
+  const [chatRetryCounter, setChatRetryCounter] = useState(0);
+  const [chatDraft, setChatDraft] = useState('');
+  const [isSendingChat, setIsSendingChat] = useState(false);
+  const [chatNotice, setChatNotice] = useState<string | null>(null);
+  const [chatError, setChatError] = useState<string | null>(null);
+
+  const [askDraft, setAskDraft] = useState('');
+  const [isAsking, setIsAsking] = useState(false);
+  const [askNotice, setAskNotice] = useState<string | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [askEntries, setAskEntries] = useState<AskQaEntry[]>([]);
+
   const highestSeqRef = useRef(0);
   const seenSeqsRef = useRef<Set<number>>(new Set());
   const frozenCutoffRef = useRef<number | null>(null);
   const openOverStateRef = useRef<OpenOverState | null>(null);
-  const pendingPickRef = useRef<{
-    innings: number;
-    over: number;
-    bucket: PredictionBucket;
-  } | null>(null);
+  const pendingAuthActionRef = useRef<PendingAuthAction | null>(null);
   const lastOverMarkerRef = useRef<{ innings: number; over: number } | null>(
     null,
   );
@@ -130,6 +161,28 @@ export function MatchCentre() {
       setOpenOverState(nextOpen);
     } catch {
       // Silent background refresh failure; live balls keep flowing.
+    }
+  }, []);
+
+  const refreshLeaderboardState = useCallback(async () => {
+    try {
+      const entries = await fetchLeaderboard('demo');
+      setLeaderboard(entries);
+      setLeaderboardError(null);
+      setLeaderboardLoading(false);
+    } catch {
+      // Keep existing leaderboard visible on background refresh error.
+    }
+  }, []);
+
+  const refreshChatState = useCallback(async () => {
+    try {
+      const messages = await fetchChatMessages('demo');
+      setChatMessages((prev) => mergeChatMessages(prev, messages));
+      setChatLoadError(null);
+      setChatLoading(false);
+    } catch {
+      // Keep existing chat messages visible on background refresh error.
     }
   }, []);
 
@@ -179,6 +232,35 @@ export function MatchCentre() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
+
+    async function loadChat() {
+      setChatLoading(true);
+      setChatLoadError(null);
+      try {
+        const messages = await fetchChatMessages('demo', controller.signal);
+        if (!active) return;
+        setChatMessages((prev) => mergeChatMessages(prev, messages));
+        setChatLoading(false);
+      } catch (err) {
+        if (!active || controller.signal.aborted) return;
+        setChatLoadError(
+          err instanceof Error ? err.message : 'Failed to load chat',
+        );
+        setChatLoading(false);
+      }
+    }
+
+    void loadChat();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [retryCounter, chatRetryCounter]);
+
+  useEffect(() => {
+    const controller = new AbortController();
     let socketController: { close: () => void } | null = null;
     let active = true;
 
@@ -214,6 +296,8 @@ export function MatchCentre() {
           },
           onReconnectAttempt: () => {
             void refreshMatchState();
+            void refreshChatState();
+            void refreshLeaderboardState();
           },
           onMessage: (message, meta) => {
             if (!active) return;
@@ -284,6 +368,10 @@ export function MatchCentre() {
               setBallsBySeq((prev) =>
                 attachCommentaryToMap(prev, message.ballSeq, message.text),
               );
+            } else if (message.type === 'chat') {
+              setChatMessages((prev) =>
+                mergeChatMessages(prev, [message.message]),
+              );
             } else if (message.type === 'leaderboard') {
               setLeaderboard(message.entries);
               setLeaderboardError(null);
@@ -308,7 +396,12 @@ export function MatchCentre() {
       controller.abort();
       socketController?.close();
     };
-  }, [retryCounter, refreshMatchState]);
+  }, [
+    retryCounter,
+    refreshMatchState,
+    refreshChatState,
+    refreshLeaderboardState,
+  ]);
 
   useEffect(() => {
     const handleScroll = (): void => {
@@ -378,7 +471,7 @@ export function MatchCentre() {
             clearAuthSession();
             setAuthSession(null);
             setUserPredictions([]);
-            pendingPickRef.current = { innings, over, bucket };
+            pendingAuthActionRef.current = { innings, over, bucket, kind: 'predict' };
             setAuthReasonMessage(
               'Your session expired. Sign in again to submit your prediction.',
             );
@@ -417,13 +510,112 @@ export function MatchCentre() {
     [refreshMatchState],
   );
 
+  const executeChatSend = useCallback(
+    async (session: AuthSession, text: string): Promise<void> => {
+      setIsSendingChat(true);
+      setChatError(null);
+      setChatNotice(null);
+
+      try {
+        const message = await sendChatMessage('demo', session.token, text);
+        setChatMessages((prev) => mergeChatMessages(prev, [message]));
+        setChatDraft('');
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.status === 401) {
+            clearAuthSession();
+            setAuthSession(null);
+            setUserPredictions([]);
+            // Keep draft intact and NEVER auto-send after a 401 re-login.
+            pendingAuthActionRef.current = null;
+            setAuthReasonMessage(
+              'Your session expired. Sign in again — your message draft is kept.',
+            );
+            setAuthModalOpen(true);
+            return;
+          }
+          if (err.status === 422) {
+            setChatError(
+              'Message blocked by chat moderation. Your draft was kept so you can edit it.',
+            );
+            return;
+          }
+          if (err.status === 429) {
+            setChatError(
+              'Slow down — chat allows 5 messages per 10s. Your draft was kept.',
+            );
+            return;
+          }
+          setChatError(err.message);
+        } else {
+          setChatError(
+            'Network error while sending message. Your draft was kept.',
+          );
+        }
+      } finally {
+        setIsSendingChat(false);
+      }
+    },
+    [],
+  );
+
+  const executeAskSubmit = useCallback(
+    async (session: AuthSession, question: string): Promise<void> => {
+      setIsAsking(true);
+      setAskError(null);
+      setAskNotice(null);
+
+      try {
+        const answer = await askMatchQuestion('demo', session.token, question);
+        const entry: AskQaEntry = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          question,
+          answer,
+          askedAt: new Date().toISOString(),
+        };
+        setAskEntries((prev) => [entry, ...prev].slice(0, 20));
+        setAskDraft('');
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.status === 401) {
+            clearAuthSession();
+            setAuthSession(null);
+            setUserPredictions([]);
+            // Keep draft intact and NEVER auto-send after a 401 re-login.
+            pendingAuthActionRef.current = null;
+            setAuthReasonMessage(
+              'Your session expired. Sign in again — your question draft is kept.',
+            );
+            setAuthModalOpen(true);
+            return;
+          }
+          if (err.status === 429) {
+            setAskError(
+              'Slow down — please wait a moment before asking again. Your question was kept.',
+            );
+            return;
+          }
+          setAskError(err.message);
+        } else {
+          setAskError(
+            'Network error while asking the match. Your question was kept.',
+          );
+        }
+      } finally {
+        setIsAsking(false);
+      }
+    },
+    [],
+  );
+
   const handleSubmitPredictionClick = (): void => {
     const liveOpen = openOverStateRef.current?.openOver ?? currentOpenOver;
     setPredictError(null);
     setPredictNotice(null);
 
     if (!authSession) {
-      pendingPickRef.current = {
+      pendingAuthActionRef.current = {
+        kind: 'predict',
         innings: liveOpen.innings,
         over: liveOpen.overNo,
         bucket: selectedBucket,
@@ -443,6 +635,77 @@ export function MatchCentre() {
     );
   };
 
+  const handleSendChatClick = (): void => {
+    setChatError(null);
+    setChatNotice(null);
+    const trimmed = chatDraft.trim();
+
+    if (!authSession) {
+      if (trimmed.length === 0) {
+        pendingAuthActionRef.current = null;
+        setAuthReasonMessage('Sign in or create an account to chat.');
+        setAuthModalOpen(true);
+        return;
+      }
+      if (trimmed.length > CHAT_MAX_CHARS) {
+        setChatError(
+          `Message must be at most ${CHAT_MAX_CHARS} characters.`,
+        );
+        return;
+      }
+      pendingAuthActionRef.current = { kind: 'chat', text: trimmed };
+      setAuthReasonMessage('Sign in or sign up to send your message.');
+      setAuthModalOpen(true);
+      return;
+    }
+
+    if (trimmed.length === 0) {
+      setChatError('Enter a message before sending.');
+      return;
+    }
+    if (trimmed.length > CHAT_MAX_CHARS) {
+      setChatError(`Message must be at most ${CHAT_MAX_CHARS} characters.`);
+      return;
+    }
+
+    void executeChatSend(authSession, trimmed);
+  };
+
+  const handleAskClick = (overrideQuestion?: string): void => {
+    setAskError(null);
+    setAskNotice(null);
+    const raw = overrideQuestion ?? askDraft;
+    const trimmed = raw.trim();
+
+    if (!authSession) {
+      if (trimmed.length === 0) {
+        pendingAuthActionRef.current = null;
+        setAuthReasonMessage('Sign in or create an account to ask the match.');
+        setAuthModalOpen(true);
+        return;
+      }
+      if (trimmed.length > ASK_MAX_CHARS) {
+        setAskError(`Question must be at most ${ASK_MAX_CHARS} characters.`);
+        return;
+      }
+      pendingAuthActionRef.current = { kind: 'ask', question: trimmed };
+      setAuthReasonMessage('Sign in or sign up to ask your question.');
+      setAuthModalOpen(true);
+      return;
+    }
+
+    if (trimmed.length === 0) {
+      setAskError('Enter a question or pick one of the suggestions.');
+      return;
+    }
+    if (trimmed.length > ASK_MAX_CHARS) {
+      setAskError(`Question must be at most ${ASK_MAX_CHARS} characters.`);
+      return;
+    }
+
+    void executeAskSubmit(authSession, trimmed);
+  };
+
   const handleAuthenticated = (auth: AuthResponse): void => {
     const nextSession: AuthSession = { token: auth.token, user: auth.user };
     saveAuthSession(nextSession);
@@ -452,59 +715,87 @@ export function MatchCentre() {
     setAuthModalOpen(false);
     setAuthReasonMessage(null);
     setPredictError(null);
+    setChatError(null);
+    setAskError(null);
 
-    const pending = pendingPickRef.current;
-    pendingPickRef.current = null;
+    const pending = pendingAuthActionRef.current;
+    pendingAuthActionRef.current = null;
 
     if (!pending) {
       setPredictNotice(`Signed in as ${auth.user.name}.`);
-      return;
-    }
-
-    setSelectedBucket(pending.bucket);
-    const liveOpen = openOverStateRef.current?.openOver ?? currentOpenOver;
-
-    if (
-      pending.innings !== liveOpen.innings ||
-      pending.over !== liveOpen.overNo
-    ) {
-      setPredictNotice(
-        `Over ${pending.over} (Inn ${pending.innings}) locked while you signed in. Selected Over ${liveOpen.overNo} with your ${pending.bucket} runs pick ready.`,
+      setChatNotice(
+        chatDraft.trim().length > 0
+          ? `Signed in as ${auth.user.name}. Your draft is ready to send.`
+          : `Signed in as ${auth.user.name}.`,
+      );
+      setAskNotice(
+        askDraft.trim().length > 0
+          ? `Signed in as ${auth.user.name}. Your question draft is ready to ask.`
+          : `Signed in as ${auth.user.name}.`,
       );
       return;
     }
 
-    const alreadyRecorded = stored.some(
-      (p) => p.innings === pending.innings && p.over === pending.over,
-    );
-    if (alreadyRecorded) {
-      setPredictNotice(
-        `Signed in as ${auth.user.name}. Your prediction for Over ${pending.over} is already submitted.`,
+    if (pending.kind === 'predict') {
+      setSelectedBucket(pending.bucket);
+      const liveOpen = openOverStateRef.current?.openOver ?? currentOpenOver;
+
+      if (
+        pending.innings !== liveOpen.innings ||
+        pending.over !== liveOpen.overNo
+      ) {
+        setPredictNotice(
+          `Over ${pending.over} (Inn ${pending.innings}) locked while you signed in. Selected Over ${liveOpen.overNo} with your ${pending.bucket} runs pick ready.`,
+        );
+        return;
+      }
+
+      const alreadyRecorded = stored.some(
+        (p) => p.innings === pending.innings && p.over === pending.over,
+      );
+      if (alreadyRecorded) {
+        setPredictNotice(
+          `Signed in as ${auth.user.name}. Your prediction for Over ${pending.over} is already submitted.`,
+        );
+        return;
+      }
+
+      void executePredictionSubmit(
+        nextSession,
+        pending.innings,
+        pending.over,
+        pending.bucket,
       );
       return;
     }
 
-    void executePredictionSubmit(
-      nextSession,
-      pending.innings,
-      pending.over,
-      pending.bucket,
-    );
+    if (pending.kind === 'chat') {
+      void executeChatSend(nextSession, pending.text);
+      return;
+    }
+
+    if (pending.kind === 'ask') {
+      void executeAskSubmit(nextSession, pending.question);
+    }
   };
 
   const handleOpenAuth = (): void => {
-    pendingPickRef.current = null;
+    pendingAuthActionRef.current = null;
     setAuthReasonMessage(null);
     setAuthModalOpen(true);
   };
 
   const handleLogout = (): void => {
     clearAuthSession();
-    pendingPickRef.current = null;
+    pendingAuthActionRef.current = null;
     setAuthSession(null);
     setUserPredictions([]);
     setPredictError(null);
+    setChatError(null);
+    setAskError(null);
     setPredictNotice('Signed out. Watching remains public.');
+    setChatNotice('Signed out. Chat stays readable.');
+    setAskNotice('Signed out.');
   };
 
   const handleJumpToLatest = (): void => {
@@ -650,9 +941,42 @@ export function MatchCentre() {
               />
             )}
             {mobileTab === 'chat' && (
-              <ChatPreviewPanel messages={SAMPLE_CHAT} />
+              <ChatPanel
+                messages={chatMessages}
+                loading={chatLoading}
+                loadError={chatLoadError}
+                onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
+                user={authSession?.user ?? null}
+                draft={chatDraft}
+                onDraftChange={(next) => {
+                  setChatDraft(next);
+                  setChatError(null);
+                }}
+                isSending={isSendingChat}
+                noticeMessage={chatNotice}
+                errorMessage={chatError}
+                onSendMessage={handleSendChatClick}
+                onOpenAuth={handleOpenAuth}
+                onLogout={handleLogout}
+              />
             )}
-            {mobileTab === 'ask' && <AskPreviewPanel />}
+            {mobileTab === 'ask' && (
+              <AskPanel
+                user={authSession?.user ?? null}
+                draft={askDraft}
+                onDraftChange={(next) => {
+                  setAskDraft(next);
+                  setAskError(null);
+                }}
+                isAsking={isAsking}
+                noticeMessage={askNotice}
+                errorMessage={askError}
+                entries={askEntries}
+                onAskQuestion={handleAskClick}
+                onOpenAuth={handleOpenAuth}
+                onLogout={handleLogout}
+              />
+            )}
           </div>
         )}
 
@@ -730,9 +1054,42 @@ export function MatchCentre() {
                 />
               )}
               {sideTab === 'chat' && (
-                <ChatPreviewPanel messages={SAMPLE_CHAT} />
+                <ChatPanel
+                  messages={chatMessages}
+                  loading={chatLoading}
+                  loadError={chatLoadError}
+                  onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
+                  user={authSession?.user ?? null}
+                  draft={chatDraft}
+                  onDraftChange={(next) => {
+                    setChatDraft(next);
+                    setChatError(null);
+                  }}
+                  isSending={isSendingChat}
+                  noticeMessage={chatNotice}
+                  errorMessage={chatError}
+                  onSendMessage={handleSendChatClick}
+                  onOpenAuth={handleOpenAuth}
+                  onLogout={handleLogout}
+                />
               )}
-              {sideTab === 'ask' && <AskPreviewPanel />}
+              {sideTab === 'ask' && (
+                <AskPanel
+                  user={authSession?.user ?? null}
+                  draft={askDraft}
+                  onDraftChange={(next) => {
+                    setAskDraft(next);
+                    setAskError(null);
+                  }}
+                  isAsking={isAsking}
+                  noticeMessage={askNotice}
+                  errorMessage={askError}
+                  entries={askEntries}
+                  onAskQuestion={handleAskClick}
+                  onOpenAuth={handleOpenAuth}
+                  onLogout={handleLogout}
+                />
+              )}
             </div>
           </div>
         </aside>
@@ -742,7 +1099,7 @@ export function MatchCentre() {
         open={authModalOpen}
         reasonMessage={authReasonMessage}
         onClose={() => {
-          pendingPickRef.current = null;
+          pendingAuthActionRef.current = null;
           setAuthModalOpen(false);
           setAuthReasonMessage(null);
         }}

@@ -4,6 +4,7 @@ import type {
   LeaderboardEntry,
   MatchDetail,
   PredictionBucket,
+  PublicChatMessage,
   PublicPrediction,
   PublicUser,
 } from './types';
@@ -121,4 +122,56 @@ export async function submitPrediction(
     },
   );
   return res.prediction;
+}
+
+export async function fetchChatMessages(
+  matchId = 'demo',
+  signal?: AbortSignal,
+): Promise<PublicChatMessage[]> {
+  const res = await apiRequest<{ messages: PublicChatMessage[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    {
+      cache: 'no-store',
+      ...(signal ? { signal } : {}),
+    },
+  );
+  return res.messages;
+}
+
+export async function sendChatMessage(
+  matchId: string,
+  token: string,
+  text: string,
+): Promise<PublicChatMessage> {
+  const res = await apiRequest<{ message: PublicChatMessage }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ text }),
+    },
+  );
+  return res.message;
+}
+
+export async function askMatchQuestion(
+  matchId: string,
+  token: string,
+  question: string,
+): Promise<string> {
+  const res = await apiRequest<{ answer: string }>(
+    `/api/matches/${encodeURIComponent(matchId)}/ask`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ question }),
+    },
+  );
+  return res.answer;
 }

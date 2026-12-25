@@ -1,8 +1,8 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** Module 8 (`08-ui`) Step 3 complete locally; awaiting `"next"` for Step 4
-- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–3 built). `api/` was not modified during `web/` work.
+- **Active Module:** Module 8 (`08-ui`) Step 4 complete locally; awaiting `"next"` for Step 5
+- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–4 built). `api/` was not modified during `web/` work.
 
 ## Completed Modules
 ### Module 1: `01-setup`
@@ -86,6 +86,16 @@
 - **Local verification:**
   - `npm run lint`, `npm test` (`14 passed` across 3 test files), `npx tsc --noEmit`, `npm run build` (clean).
   - Live `360 x 640` Chrome verification against local `api/` (`SIMULATOR_ENABLED=true`): public initial load without login (`scrollWidth: 360`), clicked `6-10 runs` and `Sign in to Lock` -> `AuthModal` opened -> signed up new fan (`Fan_pcqyt`) -> returned to `Predict` and locked Over 1 (Innings 2) (`SUBMITTED`) -> reloaded page and confirmed session + submission persisted -> WS ball `0.1` immediately locked Over 1 (`LOCKED · IN PLAY`) and advanced UI to Over 2 (`OPEN`) without refresh -> waited for Over 1 completion (`1.0 ov`, `15/0`) and verified live WS leaderboard entry `#1 Fan_pcqyt You 3` (`SCORED`, `0` console/runtime errors).
+
+### Module 8 (`08-ui`) — Step 4: Chat & Ask
+- **What was built:**
+  - Extended `web/src/lib/api.ts` (`fetchChatMessages`, `sendChatMessage`, `askMatchQuestion`) and added `web/src/lib/chatStore.ts` (`mergeChatMessages` deduplicating by `id` across `GET`, `POST`, and WS `"type":"chat"` while capping to 100 messages, plus `isNearChatBottom` for bottom-only auto-scroll).
+  - Built `web/src/components/ChatPanel.tsx` (publicly readable plain-text fan chat, `"Latest messages ↓"` pill when scrolled up, `AuthModal` prompt only on send when signed out, draft kept untouched on `422`/`429`/`401`/network errors, cleared only on `201`) and `web/src/components/AskPanel.tsx` (suggested question chips for score, run rate, top scorer, and last wicket; HTTP `200` refusals rendered as normal grounded answers rather than alerts).
+  - Wired `ChatPanel` and `AskPanel` into `web/src/components/MatchCentre.tsx` (removing unused `PanelPreviews.tsx`), re-fetching both `GET /chat` and `GET /leaderboard` on every WebSocket reconnect, and preserving typed drafts across `401` expiry -> re-login without auto-sending on return.
+  - Added `web/tests/chatAndAsk.test.ts` covering `id` deduplication, 100-message cap, bottom scroll detection, `401`/`422`/`429` API error mapping, and `200` refusal handling.
+- **Local verification:**
+  - `npm run lint`, `npm test` (`18 passed` across 4 test files), `npx tsc --noEmit`, `npm run build` (clean).
+  - Live `360 x 640` Chrome verification against local `api/`: public signed-out chat -> signup (`ChatFan_powun`) -> clean slang posted once (`POST` + WS deduped, `matchingCount: 1`) -> `422` moderation block kept draft -> `429` rate limit (5/10s) kept draft -> Ask suggested score chip (`Innings 2 score: 55/3 in 5.1 overs`) & out-of-scope question rendered grounded refusal normally (`hasErrorAlert: false`) -> tampered-token `401` cleared session, re-login preserved draft without auto-sending (`postChatRequestsAfterRelogin: 0`) -> offline/online reconnect triggered both `GET /chat` and `GET /leaderboard` (`scrollWidth: 360`, `0` console/runtime errors).
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
