@@ -19,8 +19,6 @@ interface AskPanelProps {
   errorMessage: string | null;
   entries: readonly AskQaEntry[];
   onAskQuestion: (overrideQuestion?: string) => void;
-  onOpenAuth: () => void;
-  onLogout: () => void;
 }
 
 const SUGGESTED_QUESTIONS: readonly { label: string; question: string }[] = [
@@ -40,8 +38,6 @@ export function AskPanel({
   errorMessage,
   entries,
   onAskQuestion,
-  onOpenAuth,
-  onLogout,
 }: AskPanelProps) {
   const inputId = useId();
   const answerListRef = useRef<HTMLDivElement | null>(null);
@@ -68,39 +64,6 @@ export function AskPanel({
       aria-label="Ask the match"
       className="min-w-0 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)] lg:flex lg:h-full lg:min-h-0 lg:flex-col"
     >
-      <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-default)] pb-2.5 lg:mb-4 lg:pb-3">
-        {user ? (
-          <>
-            <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
-              Asking as{' '}
-              <span className="font-bold text-[var(--text-primary)]">
-                {user.name}
-              </span>
-            </p>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
-            >
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-[var(--text-secondary)]">
-              Sign in to ask live match questions.
-            </p>
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)]"
-            >
-              Sign in
-            </button>
-          </>
-        )}
-      </div>
-
       {(connectionStatus === 'offline' ||
         connectionStatus === 'reconnecting') && (
           <p

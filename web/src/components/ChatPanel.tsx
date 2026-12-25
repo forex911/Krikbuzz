@@ -31,8 +31,6 @@ interface ChatPanelProps {
   noticeMessage: string | null;
   errorMessage: string | null;
   onSendMessage: () => void;
-  onOpenAuth: () => void;
-  onLogout: () => void;
 }
 
 export function ChatPanel({
@@ -48,8 +46,6 @@ export function ChatPanel({
   noticeMessage,
   errorMessage,
   onSendMessage,
-  onOpenAuth,
-  onLogout,
 }: ChatPanelProps) {
   const inputId = useId();
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -100,39 +96,6 @@ export function ChatPanel({
       aria-label="Live fan chat"
       className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)] lg:flex lg:h-full lg:min-h-0 lg:flex-col"
     >
-      <div className="mb-4 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
-        {user ? (
-          <>
-            <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
-              Chatting as{' '}
-              <span className="font-bold text-[var(--text-primary)]">
-                {user.name}
-              </span>
-            </p>
-            <button
-              type="button"
-              onClick={onLogout}
-              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
-            >
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-[var(--text-secondary)]">
-              Public chat · Sign in to post.
-            </p>
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)]"
-            >
-              Sign in
-            </button>
-          </>
-        )}
-      </div>
-
       {(connectionStatus === 'offline' ||
         connectionStatus === 'reconnecting') && (
           <p

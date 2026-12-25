@@ -145,8 +145,6 @@ describe('UI state coverage and Ask refusal card visibility', () => {
           },
         ],
         onAskQuestion: () => {},
-        onOpenAuth: () => {},
-        onLogout: () => {},
       }),
     );
 
@@ -221,8 +219,6 @@ describe('UI state coverage and Ask refusal card visibility', () => {
         noticeMessage: null,
         errorMessage: null,
         onSendMessage: () => {},
-        onOpenAuth: () => {},
-        onLogout: () => {},
       }),
     );
     expect(reconnectingChat).toContain('Reconnecting');
@@ -241,8 +237,6 @@ describe('UI state coverage and Ask refusal card visibility', () => {
         noticeMessage: null,
         errorMessage: null,
         onSubmitPrediction: () => {},
-        onOpenAuth: () => {},
-        onLogout: () => {},
         leaderboard: [],
         leaderboardLoading: false,
         leaderboardError: 'Leaderboard fetch failed',
@@ -252,15 +246,40 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     expect(offlinePredict).toContain('Browser offline');
     expect(offlinePredict).toContain('Leaderboard fetch failed');
 
-    const headerHtml = renderToStaticMarkup(
+    const headerSignedOutHtml = renderToStaticMarkup(
       createElement(Scoreboard, {
         match: null,
         ballsNewestFirst: [],
         status: 'live',
         isLoading: false,
+        user: null,
+        onOpenAuth: () => {},
+        onLogout: () => {},
       }),
     );
-    expect(headerHtml).toContain('<h1');
+    expect(headerSignedOutHtml).toContain('<h1');
+    expect(headerSignedOutHtml).toContain('data-testid="header-auth-button"');
+    expect(headerSignedOutHtml).toContain('>Sign in<');
+
+    const headerSignedInHtml = renderToStaticMarkup(
+      createElement(Scoreboard, {
+        match: null,
+        ballsNewestFirst: [],
+        status: 'live',
+        isLoading: false,
+        user: {
+          id: 1,
+          email: 'fan@example.com',
+          name: 'TopCornerFan',
+          role: 'fan',
+          createdAt: '2026-12-25T13:00:00.000Z',
+        },
+        onOpenAuth: () => {},
+        onLogout: () => {},
+      }),
+    );
+    expect(headerSignedInHtml).toContain('>Sign out<');
+    expect(headerSignedInHtml).toContain('TopCornerFan');
   });
 
   it('places Leaderboard above Your Recent Picks, eliminates duplicate chip numbers, scopes locked over notices, and keeps focus styling clean', () => {
@@ -334,8 +353,6 @@ describe('UI state coverage and Ask refusal card visibility', () => {
         noticeMessage: null,
         errorMessage: null,
         onSubmitPrediction: () => {},
-        onOpenAuth: () => {},
-        onLogout: () => {},
         leaderboard: [{ name: 'Tester', points: 10 }],
         leaderboardLoading: false,
         leaderboardError: null,

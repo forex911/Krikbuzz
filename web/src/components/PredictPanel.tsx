@@ -28,8 +28,6 @@ interface PredictPanelProps {
   noticeMessage: string | null;
   errorMessage: string | null;
   onSubmitPrediction: () => void;
-  onOpenAuth: () => void;
-  onLogout: () => void;
   leaderboard: readonly LeaderboardEntry[];
   leaderboardLoading: boolean;
   leaderboardError: string | null;
@@ -76,8 +74,6 @@ export function PredictPanel({
   noticeMessage,
   errorMessage,
   onSubmitPrediction,
-  onOpenAuth,
-  onLogout,
   leaderboard,
   leaderboardLoading,
   leaderboardError,
@@ -102,39 +98,6 @@ export function PredictPanel({
     <div className="space-y-4">
       {/* Current Open Over Prediction Card */}
       <section className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]">
-        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-default)] pb-3">
-          {user ? (
-            <>
-              <p className="min-w-0 truncate text-sm text-[var(--text-secondary)]">
-                Playing as{' '}
-                <span className="font-bold text-[var(--text-primary)]">
-                  {user.name}
-                </span>
-              </p>
-              <button
-                type="button"
-                onClick={onLogout}
-                className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
-              >
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-[var(--text-secondary)]">
-                Sign in when ready to lock a pick.
-              </p>
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-4 py-2 text-xs font-bold text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)]"
-              >
-                Sign in
-              </button>
-            </>
-          )}
-        </div>
-
         {(connectionStatus === 'offline' ||
           connectionStatus === 'reconnecting') && (
             <p

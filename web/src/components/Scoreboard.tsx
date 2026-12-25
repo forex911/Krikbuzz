@@ -2,7 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import { getThisOverBalls } from '@/lib/format';
-import type { BallMessage, ConnectionStatus, MatchDetail } from '@/lib/types';
+import type {
+  BallMessage,
+  ConnectionStatus,
+  MatchDetail,
+  PublicUser,
+} from '@/lib/types';
 import { BallChip } from './BallChip';
 import { CricketSignalIcon } from './Icons';
 
@@ -11,6 +16,9 @@ interface ScoreboardProps {
   ballsNewestFirst: readonly BallMessage[];
   status: ConnectionStatus;
   isLoading: boolean;
+  user?: PublicUser | null;
+  onOpenAuth?: () => void;
+  onLogout?: () => void;
 }
 
 const STATUS_DISPLAY: Record<
@@ -67,6 +75,9 @@ export function Scoreboard({
   ballsNewestFirst,
   status,
   isLoading,
+  user = null,
+  onOpenAuth,
+  onLogout,
 }: ScoreboardProps) {
   const overStripRef = useRef<HTMLDivElement | null>(null);
   const latestBall = ballsNewestFirst[0];
@@ -96,35 +107,67 @@ export function Scoreboard({
 
   return (
     <header className="border-b border-[var(--border-default)] bg-[var(--bg-card)]">
-      <div className="px-4 pt-2 pb-1">
-        {/* Row 1: Compact brand & connection status */}
+      <div className="px-4 pt-1 pb-1">
+        {/* Row 1: Compact brand, live status & top-right Sign in / Sign out control */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
             <CricketSignalIcon className="h-4 w-4 shrink-0 text-[var(--primary)]" />
             <h1 className="truncate text-xs font-bold tracking-wide text-[var(--text-secondary)] uppercase">
               Krikbuzz Live
             </h1>
             {match && (
-              <span className="hidden truncate text-xs text-[var(--text-secondary)] sm:inline">
+              <span className="hidden truncate text-xs text-[var(--text-secondary)] md:inline">
                 · {match.title}
               </span>
             )}
           </div>
-          <span
-            role="status"
-            data-testid="connection-status"
-            className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold whitespace-nowrap ${statusUi.badgeClass}`}
-          >
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span
-              aria-hidden="true"
-              className={`h-2 w-2 rounded-full ${statusUi.dotClass}`}
-            />
-            {statusUi.label}
-          </span>
+              role="status"
+              data-testid="connection-status"
+              className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs font-semibold whitespace-nowrap sm:px-2.5 ${statusUi.badgeClass}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${statusUi.dotClass}`}
+              />
+              {statusUi.label}
+            </span>
+            {user ? (
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="hidden max-w-[140px] truncate text-xs font-semibold text-[var(--text-secondary)] sm:inline">
+                  {user.name}
+                </span>
+                {onLogout && (
+                  <button
+                    type="button"
+                    data-testid="header-auth-button"
+                    aria-label={`Sign out (${user.name})`}
+                    title={`Signed in as ${user.name}`}
+                    onClick={onLogout}
+                    className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold whitespace-nowrap text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
+                  >
+                    Sign out
+                  </button>
+                )}
+              </div>
+            ) : (
+              onOpenAuth && (
+                <button
+                  type="button"
+                  data-testid="header-auth-button"
+                  onClick={onOpenAuth}
+                  className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-2 text-xs font-bold whitespace-nowrap text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)] sm:px-3.5"
+                >
+                  Sign in
+                </button>
+              )
+            )}
+          </div>
         </div>
 
         {/* Row 2: Score first (Barlow Condensed >= 48px), teams and rate paired cleanly */}
-        <div className="mt-1 flex items-center justify-between gap-4">
+        <div className="mt-0.5 flex items-center justify-between gap-4">
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2">
               <span className="text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
@@ -148,7 +191,7 @@ export function Scoreboard({
           <div className="shrink-0 text-right">
             <span
               data-testid="scoreboard-runs"
-              className="font-display tabular-score block text-[50px] leading-[0.95] font-extrabold tracking-tight text-[var(--text-primary)] sm:text-[54px]"
+              className="font-display tabular-score block text-[48px] leading-[0.95] font-extrabold tracking-tight text-[var(--text-primary)] sm:text-[54px]"
             >
               {score.runs}/{score.wickets}
             </span>
@@ -156,7 +199,7 @@ export function Scoreboard({
         </div>
 
         {/* Row 3: This Over second — compact 32px chips */}
-        <div className="mt-1.5 flex items-center gap-2 border-t border-[var(--border-default)] pt-1.5">
+        <div className="mt-1 flex items-center gap-2 border-t border-[var(--border-default)] pt-1">
           <div className="flex shrink-0 items-center gap-1.5">
             <span className="text-xs font-semibold text-[var(--text-secondary)]">
               This Over

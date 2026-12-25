@@ -904,6 +904,9 @@ export function MatchCentre() {
             ballsNewestFirst={allBallsNewestFirst}
             status={connectionStatus}
             isLoading={isLoading}
+            user={authSession?.user ?? null}
+            onOpenAuth={handleOpenAuth}
+            onLogout={handleLogout}
           />
 
           <nav
@@ -996,8 +999,6 @@ export function MatchCentre() {
                 noticeMessage={activePredictNotice}
                 errorMessage={predictError}
                 onSubmitPrediction={handleSubmitPredictionClick}
-                onOpenAuth={handleOpenAuth}
-                onLogout={handleLogout}
                 leaderboard={leaderboard}
                 leaderboardLoading={leaderboardLoading}
                 leaderboardError={leaderboardError}
@@ -1023,8 +1024,6 @@ export function MatchCentre() {
                 noticeMessage={chatNotice}
                 errorMessage={chatError}
                 onSendMessage={handleSendChatClick}
-                onOpenAuth={handleOpenAuth}
-                onLogout={handleLogout}
               />
             )}
             {mobileTab === 'ask' && (
@@ -1041,8 +1040,6 @@ export function MatchCentre() {
                 errorMessage={askError}
                 entries={askEntries}
                 onAskQuestion={handleAskClick}
-                onOpenAuth={handleOpenAuth}
-                onLogout={handleLogout}
               />
             )}
           </div>
@@ -1117,8 +1114,6 @@ export function MatchCentre() {
                   noticeMessage={activePredictNotice}
                   errorMessage={predictError}
                   onSubmitPrediction={handleSubmitPredictionClick}
-                  onOpenAuth={handleOpenAuth}
-                  onLogout={handleLogout}
                   leaderboard={leaderboard}
                   leaderboardLoading={leaderboardLoading}
                   leaderboardError={leaderboardError}
@@ -1144,8 +1139,6 @@ export function MatchCentre() {
                   noticeMessage={chatNotice}
                   errorMessage={chatError}
                   onSendMessage={handleSendChatClick}
-                  onOpenAuth={handleOpenAuth}
-                  onLogout={handleLogout}
                 />
               )}
               {sideTab === 'ask' && (
@@ -1162,8 +1155,6 @@ export function MatchCentre() {
                   errorMessage={askError}
                   entries={askEntries}
                   onAskQuestion={handleAskClick}
-                  onOpenAuth={handleOpenAuth}
-                  onLogout={handleLogout}
                 />
               )}
             </div>
