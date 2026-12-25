@@ -1,8 +1,8 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** Module 8 (`08-ui`) Step 1 complete locally; awaiting `"next"` for Step 2
-- **Scope:** Full-stack (`api/` complete, `web/` Step 1 built). `api/` was not modified during `web/` work.
+- **Active Module:** Module 8 (`08-ui`) Step 2 complete locally; awaiting `"next"` for Step 3
+- **Scope:** Full-stack (`api/` complete, `web/` Steps 1–2 built). `api/` was not modified during `web/` work.
 
 ## Completed Modules
 ### Module 1: `01-setup`
@@ -65,6 +65,17 @@
 - **Local verification:**
   - `npm run lint`, `npm test` (`3 passed`), `npx tsc --noEmit`, `npm run build` (clean).
   - Headless Chrome verification at `360x640` (`scrollWidth: 360`, sticky top height `186 px` leaving `455 px` for content, `0` external font links, `0` console errors, keyboard `ArrowRight` tab + focus transition verified) and `1280x800` desktop (`scrollWidth: 1265`, 2-column layout), with local API healthy on `:3001`.
+
+### Module 8 (`08-ui`) — Step 2: Live Scoreboard, Feed & Reconnect
+- **What was built:**
+  - `web/src/lib/env.ts`, `api.ts` (`fetchDemoMatch` + `ApiError`), `ballStore.ts` (`since = max(0, lastSeq - 60)`, `seq` deduplication, 200-ball memory cap, commentary merge, short single-line screen-reader announcer), `ws.ts` (exponential backoff + jitter reconnect using highest `seq` received, replay-settle gating so replay history never triggers `aria-live`, online/offline handling).
+  - Updated `Scoreboard.tsx` (removed sample badges, live connection status pill, live `This Over` handling >6 chips cleanly with auto-scroll and count pill), `BallFeed.tsx` (loading/empty/error+retry states, scroll-preserved `"N new balls ↑"` button, `aria-live="polite"` for new live balls only), `PanelPreviews.tsx` (kept `Predict`, `Chat`, and `Ask` explicitly marked `"Not live yet"`), and `MatchCentre.tsx` (over/innings state refresh on live updates).
+  - Added dev-only Node TCP proxy `web/scripts/ws-proxy.mjs` for disconnect/replay testing (`NEXT_PUBLIC_WS_URL` restored to `ws://localhost:3001/ws` afterwards) and `web/tests/ballStore.test.ts`.
+- **Local verification:**
+  - `npm run lint`, `npm test` (`8 passed` across 2 test files), `npx tsc --noEmit`, `npm run build` (clean).
+  - `360 x 640` Chrome verification: `scrollWidth: 360`, `stickyHeight: 186 px`, live `aria-live` announcement verified, `"1 new ball ↑"` scroll preservation verified (`topVisible` stayed `79`), `This Over` handled 7–8 chips (`nb`/`nb+4`) without overflow.
+  - **20-second TCP proxy cut test:** `highestSeqBeforeCut = 81`, UI showed `RECONNECTING` during 20 s cut while `api/` simulator continued bowling; proxy restart logged `GET /ws?matchId=demo&since=81`, replayed `9` missed balls (`seq 82..90`) with `0` gaps and `0` duplicates, and recovered to `LIVE`.
+  - **Separate API restart test:** stopped `api/` at `seq = 90` (`RECONNECTING`), restarted `api/`, browser auto-reconnected with `?since=90` and received `seq = 91` (`LIVE`).
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**

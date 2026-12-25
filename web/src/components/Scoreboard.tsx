@@ -1,12 +1,15 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
 import { getThisOverBalls } from '@/lib/format';
 import type { BallMessage, ConnectionStatus, MatchDetail } from '@/lib/types';
 import { BallChip } from './BallChip';
 
 interface ScoreboardProps {
-  match: MatchDetail;
+  match: MatchDetail | null;
   ballsNewestFirst: readonly BallMessage[];
   status: ConnectionStatus;
-  isSample?: boolean;
+  isLoading: boolean;
 }
 
 const STATUS_DISPLAY: Record<
@@ -14,7 +17,7 @@ const STATUS_DISPLAY: Record<
   { label: string; badgeClass: string; dotClass: string }
 > = {
   sample: {
-    label: 'SAMPLE DATA',
+    label: 'PREVIEW',
     badgeClass: 'border-[#33486B] bg-[#142033] text-[#E2E8F0]',
     dotClass: 'bg-[#94A3B8]',
   },
@@ -31,7 +34,7 @@ const STATUS_DISPLAY: Record<
   reconnecting: {
     label: 'RECONNECTING',
     badgeClass: 'border-[#64748B] bg-[#1A2436] text-[#F1F5F9]',
-    dotClass: 'bg-[#CBD5E1]',
+    dotClass: 'bg-[#FBBF24]',
   },
   offline: {
     label: 'OFFLINE',
@@ -40,39 +43,62 @@ const STATUS_DISPLAY: Record<
   },
 };
 
+function deriveBattingBowling(
+  match: MatchDetail | null,
+  innings: number,
+): { batting: string; bowling: string } {
+  if (!match) {
+    return { batting: 'MUM', bowling: 'DEL' };
+  }
+  if (innings % 2 === 1) {
+    return { batting: match.teamA, bowling: match.teamB };
+  }
+  return { batting: match.teamB, bowling: match.teamA };
+}
+
 export function Scoreboard({
   match,
   ballsNewestFirst,
   status,
-  isSample = false,
+  isLoading,
 }: ScoreboardProps) {
+  const overStripRef = useRef<HTMLDivElement | null>(null);
   const latestBall = ballsNewestFirst[0];
-  const score = latestBall?.score ?? match.score;
-  const activeOver = latestBall?.over ?? Math.floor(Number(score.overs)) + 1;
+  const score = latestBall?.score ?? match?.score ?? {
+    runs: 0,
+    wickets: 0,
+    overs: '0.0',
+    runRate: 0,
+  };
+  const activeInnings = latestBall?.innings ?? match?.currentInnings ?? 1;
+  const activeOver =
+    latestBall?.over ?? Math.floor(Number(score.overs)) + 1;
+  const { batting, bowling } = deriveBattingBowling(match, activeInnings);
   const thisOverBalls = getThisOverBalls(
     ballsNewestFirst,
-    match.currentInnings,
+    activeInnings,
     activeOver,
   );
   const statusUi = STATUS_DISPLAY[status];
 
+  useEffect(() => {
+    const el = overStripRef.current;
+    if (el) {
+      el.scrollLeft = el.scrollWidth;
+    }
+  }, [thisOverBalls.length]);
+
   return (
     <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur">
       <div className="px-3 py-2 sm:px-4">
-        {/* Row 1: Compact single-line broadcast identity & connection/sample status */}
+        {/* Row 1: Compact broadcast identity & live connection status */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="font-display shrink-0 text-sm font-extrabold tracking-wider whitespace-nowrap text-[var(--text-primary)] uppercase">
-              Krikbuzz Live
-            </span>
-            {isSample && (
-              <span className="shrink-0 rounded bg-[#1E293B] px-1.5 py-0.5 text-[10px] font-semibold tracking-wider whitespace-nowrap text-[#CBD5E1] uppercase">
-                Step 1 Preview
-              </span>
-            )}
-          </div>
+          <span className="font-display shrink-0 text-sm font-extrabold tracking-wider whitespace-nowrap text-[var(--text-primary)] uppercase">
+            Krikbuzz Live
+          </span>
           <span
             role="status"
+            data-testid="connection-status"
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wider whitespace-nowrap uppercase ${statusUi.badgeClass}`}
           >
             <span
@@ -87,28 +113,38 @@ export function Scoreboard({
         <div className="mt-1.5 flex items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-xs font-medium text-[var(--text-secondary)]">
-              {match.title}
+              {match
+                ? match.title
+                : isLoading
+                  ? 'Loading match centre…'
+                  : 'Demo Match'}
             </p>
             <div className="mt-0.5 flex items-center gap-2">
               <span className="font-display text-lg font-bold tracking-wide text-[var(--text-primary)]">
-                {match.battingTeam}
+                {batting}
               </span>
               <span className="text-xs text-[var(--text-secondary)]">vs</span>
               <span className="font-display text-base font-semibold tracking-wide text-[var(--text-secondary)]">
-                {match.bowlingTeam}
+                {bowling}
               </span>
               <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] uppercase">
-                Inn {match.currentInnings}
+                Inn {activeInnings}
               </span>
             </div>
           </div>
 
           <div className="shrink-0 text-right">
             <div className="flex items-baseline justify-end gap-2">
-              <span className="font-display tabular-score text-4xl leading-none font-extrabold tracking-tight text-[var(--text-primary)]">
+              <span
+                data-testid="scoreboard-runs"
+                className="font-display tabular-score text-4xl leading-none font-extrabold tracking-tight text-[var(--text-primary)]"
+              >
                 {score.runs}/{score.wickets}
               </span>
-              <span className="font-mono-code tabular-score text-sm font-semibold text-[var(--text-secondary)]">
+              <span
+                data-testid="scoreboard-overs"
+                className="font-mono-code tabular-score text-sm font-semibold text-[var(--text-secondary)]"
+              >
                 {score.overs} ov
               </span>
             </div>
@@ -118,18 +154,27 @@ export function Scoreboard({
           </div>
         </div>
 
-        {/* Row 3: Compact This-Over strip */}
+        {/* Row 3: Compact This-Over strip supporting >6 chips (wides/no-balls) */}
         <div className="mt-2 flex items-center gap-2 border-t border-[var(--border-subtle)]/70 pt-1.5">
-          <span className="shrink-0 text-[10px] font-bold tracking-wider text-[var(--text-secondary)] uppercase">
-            This Over
-          </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="text-[10px] font-bold tracking-wider text-[var(--text-secondary)] uppercase">
+              This Over
+            </span>
+            {thisOverBalls.length > 6 && (
+              <span className="font-mono-code rounded bg-[var(--bg-elevated)] px-1 py-0.5 text-[9px] font-semibold text-[var(--text-secondary)]">
+                {thisOverBalls.length}b
+              </span>
+            )}
+          </div>
           <div
+            ref={overStripRef}
+            data-testid="this-over-strip"
             aria-label="Current over deliveries"
-            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
+            className="flex min-w-0 max-w-full flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
           >
             {thisOverBalls.length === 0 ? (
               <span className="text-xs text-[var(--text-secondary)]">
-                Over starting…
+                {isLoading ? 'Syncing deliveries…' : 'Over starting…'}
               </span>
             ) : (
               thisOverBalls.map((ball, index) => (

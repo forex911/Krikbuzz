@@ -1,12 +1,24 @@
 'use client';
 
-import { useState, type KeyboardEvent } from 'react';
-import type {
-  BallMessage,
-  LeaderboardEntry,
-  MatchDetail,
-  PublicChatMessage,
-} from '@/lib/types';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { fetchDemoMatch } from '@/lib/api';
+import {
+  attachCommentaryToMap,
+  buildLiveAnnouncement,
+  computeInitialSince,
+  mergeBallIntoMap,
+  toBallsNewestFirst,
+} from '@/lib/ballStore';
+import { SAMPLE_CHAT, SAMPLE_LEADERBOARD } from '@/lib/sampleData';
+import type { BallMessage, ConnectionStatus, MatchDetail } from '@/lib/types';
+import { connectMatchSocket } from '@/lib/ws';
 import { BallFeed } from './BallFeed';
 import {
   AskPreviewPanel,
@@ -31,21 +43,191 @@ const SIDE_TABS: ReadonlyArray<{ id: SideTab; label: string }> = [
   { id: 'ask', label: 'Ask' },
 ];
 
-interface MatchCentreProps {
-  match: MatchDetail;
-  balls: readonly BallMessage[];
-  leaderboard: readonly LeaderboardEntry[];
-  chatMessages: readonly PublicChatMessage[];
-}
+const SCROLL_LOCK_THRESHOLD_PX = 80;
+const SCROLL_TOP_RESET_PX = 24;
 
-export function MatchCentre({
-  match,
-  balls,
-  leaderboard,
-  chatMessages,
-}: MatchCentreProps) {
+export function MatchCentre() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('feed');
   const [sideTab, setSideTab] = useState<SideTab>('predict');
+  const [match, setMatch] = useState<MatchDetail | null>(null);
+  const [ballsBySeq, setBallsBySeq] = useState<Map<number, BallMessage>>(
+    () => new Map(),
+  );
+  const [connectionStatus, setConnectionStatus] =
+    useState<ConnectionStatus>('connecting');
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
+  const [frozenCutoffSeq, setFrozenCutoffSeq] = useState<number | null>(null);
+  const [pendingNewCount, setPendingNewCount] = useState(0);
+  const [retryCounter, setRetryCounter] = useState(0);
+
+  const highestSeqRef = useRef(0);
+  const seenSeqsRef = useRef<Set<number>>(new Set());
+  const frozenCutoffRef = useRef<number | null>(null);
+  const lastOverMarkerRef = useRef<{ innings: number; over: number } | null>(
+    null,
+  );
+
+  const refreshMatchState = useCallback(async () => {
+    try {
+      const updated = await fetchDemoMatch();
+      setMatch(updated);
+    } catch {
+      // Silent background refresh failure; live balls keep flowing.
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let socketController: { close: () => void } | null = null;
+    let active = true;
+
+    async function init() {
+      setIsLoading(true);
+      setLoadError(null);
+      setConnectionStatus('connecting');
+
+      try {
+        const initialMatch = await fetchDemoMatch(controller.signal);
+        if (!active) return;
+
+        setMatch(initialMatch);
+        const startSince = computeInitialSince(initialMatch.lastSeq);
+        highestSeqRef.current = startSince;
+        seenSeqsRef.current.clear();
+        lastOverMarkerRef.current = null;
+        setIsLoading(false);
+
+        socketController = connectMatchSocket({
+          matchId: 'demo',
+          initialLastSeq: initialMatch.lastSeq,
+          getHighestSeq: () => highestSeqRef.current,
+          onStatusChange: (nextStatus) => {
+            if (active) setConnectionStatus(nextStatus);
+          },
+          onReconnectAttempt: () => {
+            void refreshMatchState();
+          },
+          onMessage: (message, meta) => {
+            if (!active) return;
+
+            if (message.type === 'ball') {
+              const isNew = !seenSeqsRef.current.has(message.seq);
+              if (isNew) {
+                seenSeqsRef.current.add(message.seq);
+                if (seenSeqsRef.current.size > 400) {
+                  const first = seenSeqsRef.current.values().next().value;
+                  if (first !== undefined) {
+                    seenSeqsRef.current.delete(first);
+                  }
+                }
+              }
+              if (message.seq > highestSeqRef.current) {
+                highestSeqRef.current = message.seq;
+              }
+
+              setBallsBySeq((prev) => mergeBallIntoMap(prev, message).next);
+
+              if (
+                isNew &&
+                frozenCutoffRef.current !== null &&
+                message.seq > frozenCutoffRef.current
+              ) {
+                setPendingNewCount((c) => c + 1);
+              }
+
+              if (!meta.isReplay && isNew) {
+                setLiveAnnouncement(buildLiveAnnouncement(message));
+              }
+
+              const prevOver = lastOverMarkerRef.current;
+              const overOrInningsChanged =
+                prevOver !== null &&
+                (prevOver.innings !== message.innings ||
+                  prevOver.over !== message.over);
+              const inningsEnded =
+                message.wicket && message.score.wickets >= 10;
+              lastOverMarkerRef.current = {
+                innings: message.innings,
+                over: message.over,
+              };
+
+              if (
+                !meta.isReplay &&
+                (overOrInningsChanged ||
+                  inningsEnded ||
+                  message.score.overs.endsWith('.0'))
+              ) {
+                void refreshMatchState();
+              }
+            } else if (message.type === 'commentary') {
+              setBallsBySeq((prev) =>
+                attachCommentaryToMap(prev, message.ballSeq, message.text),
+              );
+            }
+          },
+        });
+      } catch (err) {
+        if (!active || controller.signal.aborted) return;
+        const message =
+          err instanceof Error ? err.message : 'Failed to connect to API';
+        setLoadError(message);
+        setIsLoading(false);
+        setConnectionStatus('offline');
+      }
+    }
+
+    void init();
+
+    return () => {
+      active = false;
+      controller.abort();
+      socketController?.close();
+    };
+  }, [retryCounter, refreshMatchState]);
+
+  useEffect(() => {
+    const handleScroll = (): void => {
+      const y = window.scrollY;
+      if (y > SCROLL_LOCK_THRESHOLD_PX && frozenCutoffRef.current === null) {
+        frozenCutoffRef.current = highestSeqRef.current;
+        setFrozenCutoffSeq(highestSeqRef.current);
+      } else if (
+        y <= SCROLL_TOP_RESET_PX &&
+        frozenCutoffRef.current !== null
+      ) {
+        frozenCutoffRef.current = null;
+        setFrozenCutoffSeq(null);
+        setPendingNewCount(0);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const allBallsNewestFirst = useMemo(
+    () => toBallsNewestFirst(ballsBySeq),
+    [ballsBySeq],
+  );
+
+  const visibleFeedBalls = useMemo(() => {
+    if (frozenCutoffSeq === null) {
+      return allBallsNewestFirst;
+    }
+    return allBallsNewestFirst.filter((b) => b.seq <= frozenCutoffSeq);
+  }, [allBallsNewestFirst, frozenCutoffSeq]);
+
+  const handleJumpToLatest = (): void => {
+    frozenCutoffRef.current = null;
+    setFrozenCutoffSeq(null);
+    setPendingNewCount(0);
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  };
 
   function handleTabKeyDown<T extends string>(
     e: KeyboardEvent<HTMLButtonElement>,
@@ -80,9 +262,9 @@ export function MatchCentre({
         <div className="mx-auto max-w-6xl">
           <Scoreboard
             match={match}
-            ballsNewestFirst={balls}
-            status="sample"
-            isSample
+            ballsNewestFirst={allBallsNewestFirst}
+            status={connectionStatus}
+            isLoading={isLoading}
           />
 
           <nav
@@ -128,17 +310,25 @@ export function MatchCentre({
 
       {/* Main layout: single column on 360px mobile, two columns on desktop */}
       <main className="mx-auto max-w-6xl px-3 py-3 sm:px-4 lg:grid lg:grid-cols-12 lg:gap-5 lg:py-5">
-        {/* Left column (Desktop): Feed always visible; on mobile only when Feed tab selected */}
         <div
           id="mobile-panel-feed"
           role="tabpanel"
           aria-labelledby="mobile-tab-feed"
           className={`${mobileTab === 'feed' ? 'block' : 'hidden'} lg:col-span-7 lg:block`}
         >
-          <BallFeed balls={balls} />
+          <BallFeed
+            balls={visibleFeedBalls}
+            totalInMemory={allBallsNewestFirst.length}
+            isLoading={isLoading}
+            errorMessage={loadError}
+            connectionStatus={connectionStatus}
+            pendingNewCount={pendingNewCount}
+            onJumpToLatest={handleJumpToLatest}
+            onRetry={() => setRetryCounter((n) => n + 1)}
+            liveAnnouncement={liveAnnouncement}
+          />
         </div>
 
-        {/* Mobile panels for Predict / Chat / Ask */}
         {mobileTab !== 'feed' && (
           <div
             id={`mobile-panel-${mobileTab}`}
@@ -148,18 +338,17 @@ export function MatchCentre({
           >
             {mobileTab === 'predict' && (
               <PredictPreviewPanel
-                openOver={match.openOver}
-                leaderboard={leaderboard}
+                openOver={match?.openOver ?? { innings: 1, overNo: 1 }}
+                leaderboard={SAMPLE_LEADERBOARD}
               />
             )}
             {mobileTab === 'chat' && (
-              <ChatPreviewPanel messages={chatMessages} />
+              <ChatPreviewPanel messages={SAMPLE_CHAT} />
             )}
             {mobileTab === 'ask' && <AskPreviewPanel />}
           </div>
         )}
 
-        {/* Right column (Desktop): Predict | Chat | Ask panel */}
         <aside
           aria-label="Interactive match panels"
           className="hidden lg:col-span-5 lg:block"
@@ -210,12 +399,12 @@ export function MatchCentre({
             >
               {sideTab === 'predict' && (
                 <PredictPreviewPanel
-                  openOver={match.openOver}
-                  leaderboard={leaderboard}
+                  openOver={match?.openOver ?? { innings: 1, overNo: 1 }}
+                  leaderboard={SAMPLE_LEADERBOARD}
                 />
               )}
               {sideTab === 'chat' && (
-                <ChatPreviewPanel messages={chatMessages} />
+                <ChatPreviewPanel messages={SAMPLE_CHAT} />
               )}
               {sideTab === 'ask' && <AskPreviewPanel />}
             </div>
