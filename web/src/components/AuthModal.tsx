@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, login, signup, type AuthResponse } from '@/lib/api';
 import { AlertCircleIcon, CloseIcon } from './Icons';
@@ -186,12 +187,22 @@ function AuthModalDialog({
         className="w-full max-w-sm rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-sticky)]"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2
-            id="auth-modal-title"
-            className="text-lg font-bold tracking-tight text-[var(--text-primary)]"
-          >
-            {mode === 'login' ? 'Sign in to play' : 'Create fan account'}
-          </h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <Image
+              src="/brand/krikbuzz-icon.webp"
+              alt=""
+              width={411}
+              height={404}
+              unoptimized
+              className="h-7 w-7 shrink-0 object-contain"
+            />
+            <h2
+              id="auth-modal-title"
+              className="truncate text-lg font-bold tracking-tight text-[var(--text-primary)]"
+            >
+              {mode === 'login' ? 'Sign in to play' : 'Create fan account'}
+            </h2>
+          </div>
           <button
             type="button"
             onClick={onClose}
@@ -226,11 +237,10 @@ function AuthModalDialog({
               setMode('login');
               setErrorMsg(null);
             }}
-            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${
-              mode === 'login'
-                ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
+            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${mode === 'login'
+              ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
           >
             Sign in
           </button>
@@ -242,11 +252,10 @@ function AuthModalDialog({
               setMode('signup');
               setErrorMsg(null);
             }}
-            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${
-              mode === 'signup'
-                ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
+            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${mode === 'signup'
+              ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
           >
             Sign up
           </button>

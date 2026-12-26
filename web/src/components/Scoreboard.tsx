@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import { getThisOverBalls } from '@/lib/format';
 import type {
@@ -9,7 +10,6 @@ import type {
   PublicUser,
 } from '@/lib/types';
 import { BallChip } from './BallChip';
-import { CricketSignalIcon } from './Icons';
 
 interface ScoreboardProps {
   match: MatchDetail | null;
@@ -108,12 +108,30 @@ export function Scoreboard({
   return (
     <header className="border-b border-[var(--border-default)] bg-[var(--bg-card)]">
       <div className="px-4 pt-1 pb-1">
-        {/* Row 1: Compact brand, live status & top-right Sign in / Sign out control */}
+        {/* Row 1: Brand mark & wordmark, live status & top-right Sign in / Sign out */}
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <CricketSignalIcon className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-            <h1 className="truncate text-xs font-bold tracking-wide text-[var(--text-secondary)] uppercase">
-              Krikbuzz Live
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <h1 className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <Image
+                src="/brand/krikbuzz-icon.webp"
+                alt=""
+                width={411}
+                height={404}
+                priority
+                unoptimized
+                className="h-7 w-7 shrink-0 object-contain sm:h-8 sm:w-8"
+              />
+              <span className="inline-flex shrink-0 items-center rounded-md bg-[var(--text-primary)] px-1.5 py-1 sm:px-2">
+                <Image
+                  src="/brand/krikbuzz-wordmark.webp"
+                  alt="Krikbuzz Live"
+                  width={720}
+                  height={136}
+                  priority
+                  unoptimized
+                  className="h-3.5 w-auto object-contain sm:h-4"
+                />
+              </span>
             </h1>
             {match && (
               <span className="hidden truncate text-xs text-[var(--text-secondary)] md:inline">

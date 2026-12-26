@@ -262,6 +262,14 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     expect(headerSignedOutHtml).toContain('<h1');
     expect(headerSignedOutHtml).toContain('data-testid="header-auth-button"');
     expect(headerSignedOutHtml).toContain('>Sign in<');
+    expect(headerSignedOutHtml).toContain('/brand/krikbuzz-icon.webp');
+    expect(headerSignedOutHtml).toContain('/brand/krikbuzz-wordmark.webp');
+
+    const brandDir = path.resolve(process.cwd(), 'public/brand');
+    expect(fs.existsSync(path.join(brandDir, 'krikbuzz-icon.webp'))).toBe(true);
+    expect(fs.existsSync(path.join(brandDir, 'krikbuzz-wordmark.webp'))).toBe(
+      true,
+    );
 
     const headerSignedInHtml = renderToStaticMarkup(
       createElement(Scoreboard, {

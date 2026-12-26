@@ -19,7 +19,10 @@ export const metadata: Metadata = {
   description:
     'Mobile-first real-time cricket match centre with live ball-by-ball updates, over predictions, fan chat, and grounded Q&A.',
   icons: {
-    icon: '/icon.svg',
+    icon: [
+      { url: '/brand/krikbuzz-icon.webp', type: 'image/webp' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
   },
 };
 
