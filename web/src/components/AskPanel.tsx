@@ -62,7 +62,7 @@ export function AskPanel({
   return (
     <section
       aria-label="Ask the match"
-      className="min-w-0 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)] lg:flex lg:h-full lg:min-h-0 lg:flex-col"
+      className="flex h-full min-h-0 min-w-0 flex-col rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-3.5 shadow-[var(--shadow-card)] sm:p-4"
     >
       {(connectionStatus === 'offline' ||
         connectionStatus === 'reconnecting') && (
@@ -98,7 +98,7 @@ export function AskPanel({
         aria-live="polite"
         data-testid="ask-answer-list"
         data-scroll-pane="true"
-        className="mt-3 h-[168px] space-y-2 overflow-y-auto pr-1 outline-none lg:h-auto lg:min-h-0 lg:flex-1"
+        className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 outline-none"
       >
         {orderedEntries.length === 0 ? (
           <div className="flex h-full items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-4 py-5 text-center text-[15px] text-[var(--text-secondary)]">
@@ -155,9 +155,9 @@ export function AskPanel({
       )}
 
       {/* Suggested questions & Ask input bar pinned below responses */}
-      <div className="mt-3 shrink-0 border-t border-[var(--border-default)] pt-3">
+      <div className="mt-3 shrink-0 border-t border-[var(--border-default)] pt-2.5 sm:pt-3">
         <p className="sr-only">Suggested questions</p>
-        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:gap-2 lg:overflow-visible lg:pb-0">
+        <div className="no-scrollbar flex min-w-0 gap-1.5 overflow-x-auto lg:flex-wrap lg:gap-2 lg:overflow-visible">
           {SUGGESTED_QUESTIONS.map((item) => (
             <button
               key={item.question}
@@ -176,7 +176,7 @@ export function AskPanel({
           ))}
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-3 space-y-2">
+        <form onSubmit={handleSubmit} className="mt-2.5 space-y-2 sm:mt-3">
           <div className="flex gap-2">
             <label htmlFor={inputId} className="sr-only">
               Ask a match question

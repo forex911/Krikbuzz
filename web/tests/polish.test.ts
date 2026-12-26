@@ -155,6 +155,8 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     const formPos = html.indexOf('<form');
     expect(answersPos).toBeGreaterThan(-1);
     expect(formPos).toBeGreaterThan(answersPos);
+    expect(html).toContain('flex h-full min-h-0 min-w-0 flex-col');
+    expect(html).toContain('min-h-0 flex-1 space-y-2 overflow-y-auto');
   });
 
   it('renders loading, empty, error, offline, and reconnecting states cleanly across components', () => {

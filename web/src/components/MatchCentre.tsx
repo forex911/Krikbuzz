@@ -887,8 +887,28 @@ export function MatchCentre() {
     }
   }
 
+  const isViewportPinnedMobileTab =
+    mobileTab === 'chat' || mobileTab === 'ask';
+
+  const selectMobileTab = (nextTab: MobileTab): void => {
+    setMobileTab(nextTab);
+    if (
+      (nextTab === 'chat' || nextTab === 'ask') &&
+      typeof window !== 'undefined' &&
+      window.scrollY > 0
+    ) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden">
+    <div
+      className={
+        isViewportPinnedMobileTab
+          ? 'flex h-dvh flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]'
+          : 'min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden'
+      }
+    >
       <a
         href="#main-content"
         className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-[12px] focus:bg-[var(--primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--primary-ink)] focus:not-sr-only"
@@ -925,13 +945,13 @@ export function MatchCentre() {
                     aria-selected={selected}
                     aria-controls={`mobile-panel-${tab.id}`}
                     tabIndex={selected ? 0 : -1}
-                    onClick={() => setMobileTab(tab.id)}
+                    onClick={() => selectMobileTab(tab.id)}
                     onKeyDown={(e) =>
                       handleTabKeyDown(
                         e,
                         MOBILE_TABS,
                         mobileTab,
-                        setMobileTab,
+                        selectMobileTab,
                         'mobile-tab',
                       )
                     }
@@ -949,11 +969,15 @@ export function MatchCentre() {
         </div>
       </div>
 
-      {/* Main layout: single column on 320/360px mobile, independent split-scroll panes on desktop */}
+      {/* Main layout: pinned full-viewport height for mobile Chat/Ask, natural scroll for Feed/Predict */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl px-4 py-4 outline-none lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6 lg:py-4"
+        className={`mx-auto w-full max-w-6xl px-3 outline-none sm:px-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6 lg:px-4 lg:py-4 ${
+          isViewportPinnedMobileTab
+            ? 'flex min-h-0 flex-1 flex-col pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            : 'py-4'
+        }`}
       >
         <div
           ref={feedPaneRef}
@@ -981,7 +1005,11 @@ export function MatchCentre() {
             id={`mobile-panel-${mobileTab}`}
             role="tabpanel"
             aria-labelledby={`mobile-tab-${mobileTab}`}
-            className="lg:hidden"
+            className={
+              isViewportPinnedMobileTab
+                ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none lg:hidden'
+                : 'lg:hidden'
+            }
           >
             {mobileTab === 'predict' && (
               <PredictPanel

@@ -94,7 +94,7 @@ export function ChatPanel({
   return (
     <section
       aria-label="Live fan chat"
-      className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)] lg:flex lg:h-full lg:min-h-0 lg:flex-col"
+      className="flex h-full min-h-0 flex-col rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-3.5 shadow-[var(--shadow-card)] sm:p-4"
     >
       {(connectionStatus === 'offline' ||
         connectionStatus === 'reconnecting') && (
@@ -124,12 +124,12 @@ export function ChatPanel({
         </span>
       </div>
 
-      <div className="relative mt-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+      <div className="relative mt-3 flex min-h-0 flex-1 flex-col">
         {loading ? (
           <div
             aria-busy="true"
             aria-label="Loading chat messages"
-            className="space-y-2 py-2"
+            className="flex-1 space-y-2 overflow-y-auto py-2"
           >
             {[1, 2, 3].map((n) => (
               <div
@@ -139,7 +139,7 @@ export function ChatPanel({
             ))}
           </div>
         ) : loadError && messages.length === 0 ? (
-          <div className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-4 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-4 text-center">
             <p className="text-[15px] font-semibold text-[var(--text-primary)]">
               {loadError}
             </p>
@@ -153,7 +153,7 @@ export function ChatPanel({
             </button>
           </div>
         ) : messages.length === 0 ? (
-          <div className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-4 py-6 text-center text-[15px] text-[var(--text-secondary)]">
+          <div className="flex flex-1 items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-4 py-6 text-center text-[15px] text-[var(--text-secondary)]">
             No messages yet. Join the conversation when you are ready.
           </div>
         ) : (
@@ -162,7 +162,7 @@ export function ChatPanel({
             onScroll={handleListScroll}
             data-testid="chat-message-list"
             data-scroll-pane="true"
-            className="h-[240px] space-y-2 overflow-y-auto pt-1 pr-1 outline-none lg:h-auto lg:min-h-0 lg:flex-1"
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto pt-1 pr-1 outline-none"
           >
             {messages.map((msg) => {
               const isMine = user !== null && msg.name === user.name;
