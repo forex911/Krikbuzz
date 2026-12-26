@@ -64,6 +64,55 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
     expect(isCommentaryGrounded(template, sampleBall)).toBe(true);
   });
 
+  it('rejects reversed bowler/batter order and player names not on that ball', () => {
+    const ballFact: BallCommentaryFact = {
+      seq: 20,
+      innings: 1,
+      over: 13,
+      ball: 1,
+      batter: 'A. Patel',
+      bowler: 'J. Hazlewood',
+      runs: 1,
+      extras: 0,
+      extraType: null,
+      wicket: false,
+      wicketType: null,
+      score: { runs: 109, wickets: 8, overs: '12.1', runRate: 8.96 },
+    };
+
+    // Correct bowler to batter passes
+    expect(
+      isCommentaryGrounded('12.1 J. Hazlewood to A. Patel: 1 run pushed to cover.', ballFact),
+    ).toBe(true);
+
+    // Reversed batter to bowler (full name or surname) MUST be rejected
+    expect(
+      isCommentaryGrounded('12.1 A. Patel to J. Hazlewood, single.', ballFact),
+    ).toBe(false);
+    expect(
+      isCommentaryGrounded('12.1 Patel to Hazlewood, single.', ballFact),
+    ).toBe(false);
+    expect(
+      isCommentaryGrounded('12.1 J. Hazlewood takes 1 off A. Patel.', ballFact),
+    ).toBe(false);
+
+    // Player not on that ball (full initial name OR roster surname) MUST be rejected
+    expect(
+      isCommentaryGrounded('12.1 R. Sharma to A. Patel, single.', ballFact),
+    ).toBe(false);
+    expect(
+      isCommentaryGrounded('12.1 J. Hazlewood to A. Patel, Kohli cheers from non-striker end.', ballFact),
+    ).toBe(false);
+    expect(
+      isCommentaryGrounded('12.1 J. Hazlewood to B. Azam, 1 run.', ballFact),
+    ).toBe(false);
+
+    // Lowercase English cricket word ("over keeper's head") must still be allowed when Head is not named
+    expect(
+      isCommentaryGrounded('12.1 J. Hazlewood to A. Patel, lifted over head for 1 run.', ballFact),
+    ).toBe(true);
+  });
+
   it('uses cricket notation (completed overs.balls) for 5th ball, 6th ball, wides, and no-balls', () => {
     expect(formatCricketBallNotation(1, 5)).toBe('0.5');
     expect(formatCricketBallNotation(1, 6)).toBe('0.6');
@@ -182,6 +231,110 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
     expect(
       isCommentaryGrounded('2.6 J. Bumrah to T. Head: No-ball! (19/1, 1.5 ov)', noBallOver2Ball6),
     ).toBe(false);
+  });
+
+  it('sends explicit bowler and batter fields to LLM and falls back per-line when reversed or foreign player is returned', async () => {
+    let seenBallPayload: Record<string, unknown> | undefined;
+    const balls: BallCommentaryFact[] = [
+      {
+        seq: 101,
+        innings: 1,
+        over: 13,
+        ball: 1,
+        batter: 'A. Patel',
+        bowler: 'J. Hazlewood',
+        runs: 1,
+        extras: 0,
+        extraType: null,
+        wicket: false,
+        wicketType: null,
+        score: { runs: 109, wickets: 8, overs: '12.1', runRate: 8.96 },
+      },
+      {
+        seq: 102,
+        innings: 1,
+        over: 13,
+        ball: 2,
+        batter: 'J. Bumrah',
+        bowler: 'J. Hazlewood',
+        runs: 0,
+        extras: 0,
+        extraType: null,
+        wicket: false,
+        wicketType: null,
+        score: { runs: 109, wickets: 8, overs: '12.2', runRate: 8.84 },
+      },
+      {
+        seq: 103,
+        innings: 1,
+        over: 13,
+        ball: 3,
+        batter: 'J. Bumrah',
+        bowler: 'J. Hazlewood',
+        runs: 4,
+        extras: 0,
+        extraType: null,
+        wicket: false,
+        wicketType: null,
+        score: { runs: 113, wickets: 8, overs: '12.3', runRate: 9.04 },
+      },
+    ];
+
+    const adapter = createLlmAdapter({
+      provider: 'groq',
+      model: 'openai/gpt-oss-20b',
+      apiKey: 'fake-key',
+      fetchFn: async (_url, init) => {
+        const body = JSON.parse(String(init?.body)) as {
+          messages: Array<{ content: string }>;
+        };
+        const payload = JSON.parse(body.messages[1]?.content ?? '{}') as {
+          balls: Array<Record<string, unknown>>;
+        };
+        seenBallPayload = payload.balls[0];
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    lines: [
+                      { seq: 101, text: '12.1 A. Patel to J. Hazlewood, 1 run.' }, // reversed!
+                      { seq: 102, text: '12.2 J. Hazlewood to V. Kohli, dot ball.' }, // wrong batter!
+                      { seq: 103, text: '12.3 J. Hazlewood to J. Bumrah, FOUR driven straight!' }, // valid!
+                    ],
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const out = (await adapter.generateCommentaryBatch?.(balls)) ?? [];
+    expect(seenBallPayload).toMatchObject({
+      seq: 101,
+      bowler: 'J. Hazlewood',
+      batter: 'A. Patel',
+      ballNotation: '12.1',
+    });
+    expect(out[0]).toEqual({
+      seq: 101,
+      text: buildTemplateCommentary(balls[0] as BallCommentaryFact),
+      source: 'fallback',
+    });
+    expect(out[1]).toEqual({
+      seq: 102,
+      text: buildTemplateCommentary(balls[1] as BallCommentaryFact),
+      source: 'fallback',
+    });
+    expect(out[2]).toEqual({
+      seq: 103,
+      text: '12.3 J. Hazlewood to J. Bumrah, FOUR driven straight!',
+      source: 'llm',
+    });
   });
 
   it('rejects ungrounded LLM commentary in adapter and falls back to template', async () => {

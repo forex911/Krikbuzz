@@ -336,6 +336,33 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     );
     expect(feedHtml).toContain('15/1 (1.5)');
     expect(feedHtml).not.toContain('(15/1, 1.5 ov)');
+    expect(feedHtml).toContain('min-h-[2.75rem]');
+    expect(feedHtml.match(/P\. Cummins to V\. Kohli/g)).toHaveLength(1);
+
+    const pendingFeedHtml = renderToStaticMarkup(
+      createElement(BallFeed, {
+        balls: [
+          {
+            ...sampleBall,
+            bowler: 'J. Hazlewood',
+            batter: 'J. Bumrah',
+            commentary: null,
+          },
+        ],
+        totalInMemory: 1,
+        isLoading: false,
+        errorMessage: null,
+        connectionStatus: 'live',
+        pendingNewCount: 0,
+        onJumpToLatest: () => {},
+        onRetry: () => {},
+        liveAnnouncement: '',
+      }),
+    );
+    expect(pendingFeedHtml).toContain('J. Hazlewood to J. Bumrah · 1 run');
+    expect(pendingFeedHtml).toContain('min-h-[2.75rem]');
+    expect(pendingFeedHtml.match(/J\. Hazlewood to J\. Bumrah/g)).toHaveLength(1);
+    expect(pendingFeedHtml).not.toContain('Commentary pending for this delivery.');
 
     const predictHtml = renderToStaticMarkup(
       createElement(PredictPanel, {

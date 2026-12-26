@@ -167,11 +167,7 @@ export function BallFeed({
                   </span>
                 </div>
 
-                <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">
-                  {ball.bowler} to {ball.batter}
-                </p>
-
-                <p className="mt-1 text-[15px] leading-snug text-[var(--text-primary)]">
+                <p className="mt-2 min-h-[2.75rem] text-[15px] leading-snug text-[var(--text-primary)]">
                   {formatFeedCommentary(ball)}
                 </p>
               </li>

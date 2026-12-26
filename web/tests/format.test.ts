@@ -3,6 +3,7 @@ import {
   formatCricketBallNotation,
   formatFeedChipLabel,
   formatFeedCommentary,
+  formatPendingCommentary,
   getBallChipInfo,
   getThisOverBalls,
 } from '@/lib/format';
@@ -112,7 +113,7 @@ describe('cricket formatting, ball chips, and sample data contracts', () => {
     ).toBe('NO BALL +4');
   });
 
-  it('strips redundant prefix and trailing score in feed commentary while handling null commentary', () => {
+  it('formats pending delivery text cleanly and shows bowler to batter once without trailing score', () => {
     const withPrefixAndScore = makeBall({
       over: 7,
       ball: 5,
@@ -123,31 +124,88 @@ describe('cricket formatting, ball chips, and sample data contracts', () => {
         '6.5 P. Cummins to S. Yadav: Dot ball, tight line from the bowler. (68/2, 6.5 ov)',
     });
     expect(formatFeedCommentary(withPrefixAndScore)).toBe(
-      'Dot ball, tight line from the bowler.',
+      'P. Cummins to S. Yadav: Dot ball, tight line from the bowler.',
     );
 
-    const trailingScoreOnly = makeBall({
-      over: 18,
-      ball: 5,
-      score: { runs: 153, wickets: 7, overs: '17.5', runRate: 8.58 },
-      commentary: 'FOUR! Timed into the gap to the boundary! (153/7, 17.5 ov)',
+    const llmColonStyle = makeBall({
+      over: 13,
+      ball: 1,
+      bowler: 'J. Hazlewood',
+      batter: 'A. Patel',
+      score: { runs: 109, wickets: 8, overs: '12.1', runRate: 8.96 },
+      commentary: '12.1: J. Hazlewood to A. Patel, single pushed to cover.',
     });
-    expect(formatFeedCommentary(trailingScoreOnly)).toBe(
-      'FOUR! Timed into the gap to the boundary!',
+    expect(formatFeedCommentary(llmColonStyle)).toBe(
+      'J. Hazlewood to A. Patel, single pushed to cover.',
     );
 
     const freeformLlm = makeBall({
       bowler: 'P. Cummins',
       batter: 'S. Yadav',
-      commentary: 'Cracked straight down the ground for four!',
+      commentary: 'Cracked straight down the ground for four! (153/7, 17.5 ov)',
     });
     expect(formatFeedCommentary(freeformLlm)).toBe(
-      'Cracked straight down the ground for four!',
+      'P. Cummins to S. Yadav · Cracked straight down the ground for four!',
     );
 
-    const missing = makeBall({ commentary: null });
-    expect(formatFeedCommentary(missing)).toBe(
-      'Commentary pending for this delivery.',
-    );
+    expect(
+      formatFeedCommentary(
+        makeBall({
+          bowler: 'J. Hazlewood',
+          batter: 'J. Bumrah',
+          runs: 1,
+          commentary: null,
+        }),
+      ),
+    ).toBe('J. Hazlewood to J. Bumrah · 1 run');
+    expect(
+      formatPendingCommentary(
+        makeBall({
+          bowler: 'J. Hazlewood',
+          batter: 'J. Bumrah',
+          runs: 1,
+          extras: 1,
+          extraType: 'wide',
+        }),
+      ),
+    ).toBe('J. Hazlewood to J. Bumrah · wide');
+    expect(
+      formatPendingCommentary(
+        makeBall({
+          bowler: 'J. Hazlewood',
+          batter: 'J. Bumrah',
+          runs: 1,
+          extras: 1,
+          extraType: 'noball',
+        }),
+      ),
+    ).toBe('J. Hazlewood to J. Bumrah · no-ball');
+    expect(
+      formatPendingCommentary(
+        makeBall({
+          bowler: 'J. Hazlewood',
+          batter: 'J. Bumrah',
+          wicket: true,
+        }),
+      ),
+    ).toBe('J. Hazlewood to J. Bumrah · wicket');
+    expect(
+      formatPendingCommentary(
+        makeBall({
+          bowler: 'J. Hazlewood',
+          batter: 'J. Bumrah',
+          runs: 4,
+        }),
+      ),
+    ).toBe('J. Hazlewood to J. Bumrah · four');
+    expect(
+      formatPendingCommentary(
+        makeBall({
+          bowler: 'J. Hazlewood',
+          batter: 'J. Bumrah',
+          runs: 6,
+        }),
+      ),
+    ).toBe('J. Hazlewood to J. Bumrah · six');
   });
 });

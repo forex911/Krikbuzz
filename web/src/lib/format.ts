@@ -115,19 +115,57 @@ export function getThisOverBalls(
 const TRAILING_SCORE_SUFFIX_RE =
   /\s*\(\s*\d+\/\d+\s*,\s*\d+(?:\.\d+)?\s*(?:ov)?\.?\s*\)\.?$/i;
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function describePendingOutcome(ball: BallMessage): string {
+  if (ball.wicket) {
+    if (ball.extraType === 'wide') return 'wide and wicket';
+    if (ball.extraType === 'noball') return 'no-ball and wicket';
+    return 'wicket';
+  }
+  if (ball.extraType === 'wide') {
+    return ball.runs > 1 ? `wide (+${ball.runs - 1})` : 'wide';
+  }
+  if (ball.extraType === 'noball') {
+    const batRuns = ball.runs - ball.extras;
+    return batRuns > 0 ? `no-ball (+${batRuns})` : 'no-ball';
+  }
+  if (ball.runs === 6) return 'six';
+  if (ball.runs === 4) return 'four';
+  if (ball.runs === 0) return 'dot ball';
+  if (ball.runs === 1) return '1 run';
+  return `${ball.runs} runs`;
+}
+
+export function formatPendingCommentary(ball: BallMessage): string {
+  return `${ball.bowler} to ${ball.batter} · ${describePendingOutcome(ball)}`;
+}
+
 export function formatFeedCommentary(ball: BallMessage): string {
   if (!ball.commentary) {
-    return 'Commentary pending for this delivery.';
+    return formatPendingCommentary(ball);
   }
+
   let text = ball.commentary.trim();
-  const notation = formatCricketBallNotation(ball.over, ball.ball);
-  const redundantPrefix = `${notation} ${ball.bowler} to ${ball.batter}:`;
-  if (text.startsWith(redundantPrefix)) {
-    const afterPrefix = text.slice(redundantPrefix.length).trim();
-    if (afterPrefix.length > 0) {
-      text = afterPrefix;
-    }
-  }
   const withoutScore = text.replace(TRAILING_SCORE_SUFFIX_RE, '').trim();
-  return withoutScore.length > 0 ? withoutScore : text;
+  if (withoutScore.length > 0) {
+    text = withoutScore;
+  }
+
+  const notation = formatCricketBallNotation(ball.over, ball.ball);
+  const leadingNotationRe = new RegExp(`^${escapeRegExp(notation)}[:\\s]+`);
+  const afterNotation = text.replace(leadingNotationRe, '').trim();
+  if (afterNotation.length > 0) {
+    text = afterNotation;
+  }
+
+  const hasBowler = text.includes(ball.bowler);
+  const hasBatter = text.includes(ball.batter);
+  if (hasBowler && hasBatter) {
+    return text;
+  }
+
+  return `${ball.bowler} to ${ball.batter} · ${text}`;
 }

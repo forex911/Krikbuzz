@@ -220,7 +220,7 @@ describe('Module 7 contract: async commentary, replay with commentary, and groun
           messages: Array<{ content: string }>;
         };
         const payload = JSON.parse(parsed.messages[1]?.content ?? '{}') as {
-          balls: Array<{ seq: number; ballNotation: string; batter: string }>;
+          balls: Array<{ seq: number; ballNotation: string; bowler: string; batter: string }>;
         };
         return new Response(
           JSON.stringify({
@@ -232,8 +232,10 @@ describe('Module 7 contract: async commentary, replay with commentary, and groun
                       seq: b.seq,
                       text:
                         idx === 2
-                          ? `${b.ballNotation} ${b.batter} reaches his 999th milestone!` // fails grounding
-                          : `${b.ballNotation} ${b.batter} works it cleanly.`,
+                          ? `${b.ballNotation} ${b.batter} to ${b.bowler}, reversed!` // reversed bowler/batter -> fails grounding
+                          : idx === 4
+                            ? `${b.ballNotation} J. Hazlewood to V. Kohli, foreign player!` // foreign player -> fails grounding
+                            : `${b.ballNotation} ${b.bowler} to ${b.batter}, works it cleanly.`,
                     })),
                   }),
                 },
@@ -312,9 +314,9 @@ describe('Module 7 contract: async commentary, replay with commentary, and groun
         'template', // seq 1 (no WS client)
         'llm',
         'llm',
-        'template', // seq 4 (index 2 in batch failed grounding -> template fallback)
+        'template', // seq 4 (index 2 in batch reversed bowler/batter -> template fallback)
         'llm',
-        'llm',
+        'template', // seq 6 (index 4 in batch named foreign player -> template fallback)
         'llm',
       ]);
     } finally {

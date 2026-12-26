@@ -1,5 +1,6 @@
 import type { AskIntent } from '../modules/ai/ai.schema.js';
 import type { ExtraType, WicketType } from '../modules/balls/ball.serializer.js';
+import { KNOWN_MATCH_PLAYERS } from '../simulator/engine.js';
 
 export interface BallCommentaryFact {
   seq: number;
@@ -301,6 +302,99 @@ export function buildTemplateCommentary(fact: BallCommentaryFact): string {
     : line.slice(0, MAX_COMMENTARY_CHARS).trimEnd();
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function normalizePlayerName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function extractSurname(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts[parts.length - 1] ?? name.trim();
+}
+
+function buildNamePattern(fullName: string): string {
+  const surname = extractSurname(fullName);
+  return `(?:${escapeRegExp(fullName.trim())}|${escapeRegExp(surname)})`;
+}
+
+// Common English words that match a player's surname should only be flagged when capitalized.
+const CASE_SENSITIVE_SURNAMES = new Set(['Head', 'Marsh', 'Smith', 'David']);
+
+function hasUnexpectedOrReversedPlayerNames(
+  text: string,
+  fact: BallCommentaryFact,
+): boolean {
+  const allowedFull = new Set<string>([
+    normalizePlayerName(fact.bowler),
+    normalizePlayerName(fact.batter),
+  ]);
+  const allowedSurnamesLower = new Set<string>([
+    extractSurname(fact.bowler).toLowerCase(),
+    extractSurname(fact.batter).toLowerCase(),
+  ]);
+
+  // 1. Reject any "X. Surname" player reference not matching this ball's bowler or batter.
+  const initialNameMatches = text.matchAll(/\b([A-Z])\.\s*([A-Z][a-z]+)\b/g);
+  for (const match of initialNameMatches) {
+    const normalized = `${match[1]?.toLowerCase() ?? ''}. ${match[2]?.toLowerCase() ?? ''}`;
+    if (!allowedFull.has(normalized)) {
+      return true;
+    }
+  }
+
+  // 2. Reject any known squad surname mentioned in text if neither bowler nor batter shares it.
+  for (const known of KNOWN_MATCH_PLAYERS) {
+    const knownNorm = normalizePlayerName(known);
+    if (allowedFull.has(knownNorm)) {
+      continue;
+    }
+    const rawSurname = extractSurname(known);
+    if (allowedSurnamesLower.has(rawSurname.toLowerCase())) {
+      continue;
+    }
+    const flags = CASE_SENSITIVE_SURNAMES.has(rawSurname) ? '' : 'i';
+    const surnameRe = new RegExp(`\\b${escapeRegExp(rawSurname)}\\b`, flags);
+    if (surnameRe.test(text)) {
+      return true;
+    }
+  }
+
+  // 3. Reject reversed bowler/batter framing when bowler and batter are distinct players.
+  if (normalizePlayerName(fact.bowler) !== normalizePlayerName(fact.batter)) {
+    const bowlerPat = buildNamePattern(fact.bowler);
+    const batterPat = buildNamePattern(fact.batter);
+
+    const reversedToRe = new RegExp(
+      `\\b${batterPat}\\b\\s+to\\s+\\b${bowlerPat}\\b`,
+      'i',
+    );
+    if (reversedToRe.test(text)) {
+      return true;
+    }
+
+    const hitOffBatterRe = new RegExp(
+      `\\b${bowlerPat}\\b[^.?!]*\\boff\\s+(?:the\\s+bowling\\s+of\\s+)?\\b${batterPat}\\b`,
+      'i',
+    );
+    if (hitOffBatterRe.test(text)) {
+      return true;
+    }
+
+    const bowledByBatterRe = new RegExp(
+      `\\bbowled\\s+by\\s+\\b${batterPat}\\b`,
+      'i',
+    );
+    if (bowledByBatterRe.test(text)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 export function isCommentaryGrounded(
   rawText: string,
   fact: BallCommentaryFact,
@@ -310,6 +404,9 @@ export function isCommentaryGrounded(
     return false;
   }
   if (/[\r\n]/.test(text)) {
+    return false;
+  }
+  if (hasUnexpectedOrReversedPlayerNames(text, fact)) {
     return false;
   }
 

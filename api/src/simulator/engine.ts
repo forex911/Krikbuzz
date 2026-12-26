@@ -53,6 +53,11 @@ const TEAM_B_BOWLERS = [
   'G. Maxwell',
 ] as const;
 
+export const KNOWN_MATCH_PLAYERS: readonly string[] = [
+  ...TEAM_A_BATTERS,
+  ...TEAM_B_BATTERS,
+];
+
 export interface MatchTeams {
   teamA: string;
   teamB: string;

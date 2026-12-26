@@ -52,7 +52,9 @@ const MODERATION_RESPONSE_SCHEMA = {
 
 const COMMENTARY_SYSTEM_PROMPT = [
   'You are a cricket commentator writing a single crisp live commentary line for one delivery.',
-  'Use ONLY the numbers, `ballNotation` (completedOvers.ball, e.g. 0.5 or 0.6), and player names provided in the JSON `ball` object. Never invent statistics, milestones, or external numbers.',
+  'Each ball JSON provides explicit `bowler` (who bowls) and `batter` (who faces) fields.',
+  'Write the commentary strictly in "<bowler> to <batter>" format (for example: "0.5 J. Hazlewood to J. Bumrah: ..."). Never reverse batter and bowler, and never name any player who is not that ball\'s bowler or batter.',
+  'Use ONLY the numbers, `ballNotation` (completedOvers.ball, e.g. 0.5 or 0.6), `bowler`, and `batter` provided in the JSON `ball` object. Never invent statistics, milestones, or external numbers.',
   'Return a single line of at most 160 characters with no line breaks.',
   'Reply ONLY with JSON matching {"text": string}.',
 ].join(' ');
@@ -67,8 +69,9 @@ const COMMENTARY_RESPONSE_SCHEMA = {
 
 const BATCH_COMMENTARY_SYSTEM_PROMPT = [
   'You are a cricket commentator writing one crisp live commentary line per delivery.',
-  'You receive JSON {"balls": [...]}. Return one line entry for every `seq` in `balls`.',
-  'For each ball, use ONLY the numbers, `ballNotation` (completedOvers.ball, e.g. 0.5 or 0.6), and player names inside that exact ball object. Never invent statistics, milestones, or external numbers.',
+  'You receive JSON {"balls": [...]}. Each ball item includes explicit `bowler` (who bowls) and `batter` (who faces) fields. Return one line entry for every `seq` in `balls`.',
+  'Always format the pair strictly as "<bowler> to <batter>" (for example: "0.5 J. Hazlewood to J. Bumrah: 1 run pushed to mid-on."). Never put the batter before "to" and the bowler after "to", and never mention any player not in that ball object.',
+  'Use ONLY the numbers, `ballNotation` (completedOvers.ball, e.g. 0.5 or 0.6), `bowler`, and `batter` from that exact ball object. Never invent statistics, milestones, or external numbers.',
   'Each `text` must be a single line of at most 160 characters with no line breaks.',
   'Reply ONLY with JSON matching {"lines": [{"seq": integer, "text": string}]}.',
 ].join(' ');
@@ -141,6 +144,24 @@ export interface LlmAdapter {
 
 export function mapAdapterSourceToDb(source: 'llm' | 'fallback'): CommentarySource {
   return source === 'llm' ? 'llm' : 'template';
+}
+
+function buildBallPromptObject(ball: BallCommentaryFact): Record<string, unknown> {
+  return {
+    seq: ball.seq,
+    innings: ball.innings,
+    over: ball.over,
+    ball: ball.ball,
+    ballNotation: formatCricketBallNotation(ball.over, ball.ball),
+    bowler: ball.bowler,
+    batter: ball.batter,
+    runs: ball.runs,
+    extras: ball.extras,
+    extraType: ball.extraType,
+    wicket: ball.wicket,
+    wicketType: ball.wicketType,
+    score: ball.score,
+  };
 }
 
 export function createLlmAdapter(deps: {
@@ -271,10 +292,7 @@ export function createLlmAdapter(deps: {
         const raw = await provider.generateJson({
           systemPrompt: COMMENTARY_SYSTEM_PROMPT,
           userPayload: JSON.stringify({
-            ball: {
-              ...ball,
-              ballNotation: formatCricketBallNotation(ball.over, ball.ball),
-            },
+            ball: buildBallPromptObject(ball),
           }),
           jsonSchema: COMMENTARY_RESPONSE_SCHEMA,
           timeoutMs,
@@ -318,10 +336,7 @@ export function createLlmAdapter(deps: {
         const raw = await provider.generateJson({
           systemPrompt: BATCH_COMMENTARY_SYSTEM_PROMPT,
           userPayload: JSON.stringify({
-            balls: balls.map((ball) => ({
-              ...ball,
-              ballNotation: formatCricketBallNotation(ball.over, ball.ball),
-            })),
+            balls: balls.map(buildBallPromptObject),
           }),
           jsonSchema: BATCH_COMMENTARY_RESPONSE_SCHEMA,
           timeoutMs: batchTimeoutMs,
