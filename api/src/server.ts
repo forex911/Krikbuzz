@@ -33,6 +33,7 @@ async function startServer(): Promise<void> {
     provider: env.LLM_PROVIDER,
     model: env.LLM_MODEL,
     apiKey: env.LLM_API_KEY,
+    dailyCommentaryLimit: env.LLM_DAILY_COMMENTARY_LIMIT,
   });
 
   const ballsService = createBallsService({ pool });
@@ -46,6 +47,12 @@ async function startServer(): Promise<void> {
     db: pool,
     llmAdapter,
     broadcastCommentary: (matchId, message) => hub.broadcast(matchId, message),
+    hasActiveWsClients: (matchId) => hub.getClientCount(matchId) > 0,
+    onCommentaryBatch: (summary) => {
+      console.log(
+        `Commentary batch (${summary.matchId}): calledLlm=${summary.calledLlm} balls=${summary.totalBalls} llm=${summary.llmCount} template=${summary.templateCount} dailyCalls=${summary.callsToday ?? 0}/${summary.dailyLimit ?? 0}`,
+      );
+    },
   });
 
   const app = createApp({

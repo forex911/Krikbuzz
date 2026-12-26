@@ -31,6 +31,7 @@ describe('parseEnv', () => {
       LLM_PROVIDER: 'gemini',
       LLM_MODEL: 'gemini-3.5-flash-lite',
       LLM_API_KEY: undefined,
+      LLM_DAILY_COMMENTARY_LIMIT: 350,
     });
 
     const groqEnv = parseEnv({
@@ -38,10 +39,12 @@ describe('parseEnv', () => {
       LLM_PROVIDER: 'groq',
       LLM_MODEL: '  ',
       LLM_API_KEY: '  ',
+      LLM_DAILY_COMMENTARY_LIMIT: '500',
     });
     expect(groqEnv.LLM_PROVIDER).toBe('groq');
     expect(groqEnv.LLM_MODEL).toBe('openai/gpt-oss-20b');
     expect(groqEnv.LLM_API_KEY).toBeUndefined();
+    expect(groqEnv.LLM_DAILY_COMMENTARY_LIMIT).toBe(500);
 
     const customModel = parseEnv({
       ...validEnv,
@@ -108,4 +111,13 @@ describe('parseEnv', () => {
       /72 bytes/,
     );
   });
+
+  it.each(['-1', 'abc', '12.5'])(
+    'rejects invalid LLM_DAILY_COMMENTARY_LIMIT value %s',
+    (limit) => {
+      expect(() =>
+        parseEnv({ ...validEnv, LLM_DAILY_COMMENTARY_LIMIT: limit }),
+      ).toThrow(/LLM_DAILY_COMMENTARY_LIMIT/);
+    },
+  );
 });

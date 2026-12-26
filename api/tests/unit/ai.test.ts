@@ -280,13 +280,13 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
       },
     });
 
-    // 1. First commentary hits 429 (retry-after: 15s) -> template fallback
+    // 1. First commentary hits 429 (retry-after: 15s) -> enforces at least 60s cooldown + template fallback
     const c1 = await adapter.generateCommentary(sampleBall);
     expect(c1.source).toBe('fallback');
     expect(commentaryCalls).toBe(1);
 
-    // 2. Subsequent commentary during cooldown does NOT call LLM
-    nowMs += 5_000;
+    // 2. Subsequent commentary during the minimum 60s cooldown does NOT call LLM
+    nowMs += 30_000;
     const c2 = await adapter.generateCommentary(sampleBall);
     expect(c2.source).toBe('fallback');
     expect(commentaryCalls).toBe(1);
@@ -298,8 +298,8 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
     expect(ask).toEqual({ intent: { intent: 'top_scorer' }, source: 'llm' });
     expect(priorityCalls).toBe(2);
 
-    // 4. After cooldown expires, commentary calls resume
-    nowMs += 15_000;
+    // 4. After minimum 60s cooldown expires, commentary calls resume
+    nowMs += 30_000;
     hitRateLimitOnCommentary = false;
     const c3 = await adapter.generateCommentary(sampleBall);
     expect(c3).toEqual({
@@ -307,6 +307,178 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
       source: 'llm',
     });
     expect(commentaryCalls).toBe(2);
+  });
+
+  it('respects Retry-After > 60s on 429 without retrying commentary in a loop', async () => {
+    let nowMs = 2_000_000;
+    let calls = 0;
+
+    const adapter = createLlmAdapter({
+      provider: 'groq',
+      model: 'openai/gpt-oss-20b',
+      apiKey: 'fake-key',
+      now: () => nowMs,
+      onError: () => undefined,
+      fetchFn: async () => {
+        calls++;
+        if (calls === 1) {
+          return new Response('rate limited', {
+            status: 429,
+            headers: { 'retry-after': '90' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    lines: [{ seq: 9, text: '1.3 V. Kohli drives cleanly for FOUR (18/1)' }],
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const first = (await adapter.generateCommentaryBatch?.([sampleBall])) ?? [];
+    expect(first[0]?.source).toBe('fallback');
+    expect(calls).toBe(1);
+
+    // 75s later (< Retry-After 90s): still cooling down, no retry loop
+    nowMs += 75_000;
+    const stillCooling = (await adapter.generateCommentaryBatch?.([sampleBall])) ?? [];
+    expect(stillCooling[0]?.source).toBe('fallback');
+    expect(calls).toBe(1);
+
+    // 90s total elapsed: cooldown cleared
+    nowMs += 15_000;
+    const recovered = (await adapter.generateCommentaryBatch?.([sampleBall])) ?? [];
+    expect(recovered[0]?.source).toBe('llm');
+    expect(calls).toBe(2);
+  });
+
+  it('batches up to 6 balls in one LLM call, validates grounding per line, and enforces daily commentary cap without blocking Ask/Moderation', async () => {
+    let nowMs = Date.UTC(2026, 11, 26, 23, 55, 0);
+    let llmCommentaryBatchCalls = 0;
+    let llmPriorityCalls = 0;
+
+    const balls: BallCommentaryFact[] = [1, 2, 3, 4, 5, 6].map((b) => ({
+      seq: b,
+      innings: 1,
+      over: 1,
+      ball: b,
+      batter: 'V. Kohli',
+      bowler: 'M. Starc',
+      runs: b === 4 ? 4 : 1,
+      extras: 0,
+      extraType: null,
+      wicket: false,
+      wicketType: null,
+      score: { runs: b, wickets: 0, overs: `0.${b}`, runRate: 6 },
+    }));
+
+    const adapter = createLlmAdapter({
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+      apiKey: 'fake-key',
+      dailyCommentaryLimit: 1,
+      now: () => nowMs,
+      onError: () => undefined,
+      fetchFn: async (_url, init) => {
+        const body = JSON.parse(String(init?.body)) as {
+          contents: Array<{ parts: Array<{ text: string }> }>;
+        };
+        const payload = body.contents[0]?.parts[0]?.text ?? '';
+        if (payload.includes('"balls"')) {
+          llmCommentaryBatchCalls++;
+          return new Response(
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        text: JSON.stringify({
+                          lines: [
+                            { seq: 1, text: '0.1 M. Starc to V. Kohli, 1 run taken.' },
+                            { seq: 2, text: '0.2 V. Kohli brings up his 50 with a single!' }, // ungrounded 50 -> template only for seq 2
+                            { seq: 3, text: '0.3 V. Kohli pushes for 1 run.' },
+                            { seq: 4, text: '0.4 V. Kohli cracks FOUR off M. Starc!' },
+                            { seq: 5, text: '0.5 V. Kohli rotates strike for 1 run.' },
+                            // seq 6 intentionally omitted -> template fallback only for seq 6
+                          ],
+                        }),
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        llmPriorityCalls++;
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify(
+                        payload.includes('"message"')
+                          ? { allowed: true }
+                          : { intent: 'score' },
+                      ),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const [ball0, ball1, , , , ball5] = balls;
+    if (!ball0 || !ball1 || !ball5) {
+      throw new Error('Expected 6 test balls');
+    }
+
+    const batch1 = (await adapter.generateCommentaryBatch?.(balls)) ?? [];
+    expect(llmCommentaryBatchCalls).toBe(1);
+    expect(batch1.map((x) => x.source)).toEqual([
+      'llm',
+      'fallback',
+      'llm',
+      'llm',
+      'llm',
+      'fallback',
+    ]);
+    expect(batch1[1]?.text).toBe(buildTemplateCommentary(ball1));
+    expect(batch1[5]?.text).toBe(buildTemplateCommentary(ball5));
+
+    // Daily limit (1) reached -> commentary falls back with 0 extra LLM calls, while Ask and Moderation still use LLM!
+    const batch2 = (await adapter.generateCommentaryBatch?.([ball0])) ?? [];
+    expect(batch2[0]?.source).toBe('fallback');
+    expect(llmCommentaryBatchCalls).toBe(1);
+    expect(adapter.canCallCommentary?.()).toBe(false);
+
+    const mod = await adapter.moderateText('cracking six!');
+    const ask = await adapter.classifyAsk('score?');
+    expect(mod.source).toBe('llm');
+    expect(ask.source).toBe('llm');
+    expect(llmPriorityCalls).toBe(2);
+
+    // Advances across UTC midnight -> daily commentary quota resets cleanly
+    nowMs += 10 * 60 * 1000;
+    expect(adapter.canCallCommentary?.()).toBe(true);
+    expect(adapter.getCommentaryStats?.().callsToday).toBe(0);
   });
 
   it('gives in-flight priority calls precedence over commentary calls', async () => {
@@ -424,6 +596,8 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
       },
       maxConcurrency: 1,
       maxQueueSize: 1,
+      batchSize: 1,
+      batchWindowMs: 10,
       broadcastCommentary: (_id, msg) =>
         broadcasts.push({ ballSeq: msg.ballSeq, text: msg.text }),
       llmAdapter: {
@@ -485,5 +659,95 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
     expect(llmCalls).toBe(2);
     expect(persisted.map((p) => p.seq).sort()).toEqual([1, 2, 3]);
     expect(broadcasts.map((b) => b.ballSeq).sort()).toEqual([1, 2, 3]);
+  });
+
+  it('skips LLM commentary when zero WebSocket clients are connected and batches 6 balls into 1 LLM call when connected', async () => {
+    let wsConnected = false;
+    let batchCalls = 0;
+    const stored: Array<{ seq: number; source: string }> = [];
+
+    const aiService = createAiService({
+      db: {
+        async query(text, values) {
+          if (text.includes('UPDATE balls')) {
+            stored.push({
+              seq: Number(values?.[1]),
+              source: String(values?.[3]),
+            });
+            return { rows: [{ seq: Number(values?.[1]) }] as never[] };
+          }
+          return { rows: [] };
+        },
+      },
+      hasActiveWsClients: () => wsConnected,
+      batchSize: 6,
+      batchWindowMs: 20,
+      broadcastCommentary: () => undefined,
+      llmAdapter: {
+        async moderateText() {
+          return { allowed: true, source: 'fallback' };
+        },
+        async classifyAsk() {
+          return { intent: { intent: 'unsupported' }, source: 'fallback' };
+        },
+        async generateCommentary(ball) {
+          return { text: `Single ${ball.seq}`, source: 'llm' };
+        },
+        async generateCommentaryBatch(balls) {
+          batchCalls++;
+          return balls.map((b) => ({
+            seq: b.seq,
+            text: `0.${b.ball} Kohli scores ${b.runs}`,
+            source: 'llm' as const,
+          }));
+        },
+      },
+    });
+
+    const makeEvent = (seq: number): BallCommittedEvent => ({
+      matchId: 'demo',
+      wicketType: null,
+      overEnded: false,
+      inningsEnded: false,
+      overScored: false,
+      innings: 1,
+      overNo: 1,
+      ball: {
+        type: 'ball',
+        seq,
+        innings: 1,
+        over: 1,
+        ball: seq,
+        batter: 'V. Kohli',
+        bowler: 'M. Starc',
+        runs: 1,
+        extras: 0,
+        extraType: null,
+        wicket: false,
+        commentary: null,
+        createdAt: '2026-12-25T00:00:00.000Z',
+        score: { runs: seq, wickets: 0, overs: `0.${seq}`, runRate: 6 },
+      },
+    });
+
+    // Zero WS clients -> 0 LLM calls, persisted as 'template'
+    aiService.enqueueCommentary(makeEvent(1));
+    await aiService.drain();
+    expect(batchCalls).toBe(0);
+    expect(stored).toEqual([{ seq: 1, source: 'template' }]);
+
+    // Connect WS client -> 6 balls trigger 1 single batch call immediately and store 'llm'
+    wsConnected = true;
+    for (let s = 2; s <= 7; s++) {
+      aiService.enqueueCommentary({
+        ...makeEvent(s),
+        ball: { ...makeEvent(s).ball, ball: ((s - 1) % 6) + 1 },
+      });
+    }
+    await new Promise((r) => setTimeout(r, 25));
+    await aiService.drain();
+    expect(batchCalls).toBe(1);
+    expect(stored.slice(1).every((item) => item.source === 'llm')).toBe(true);
+    expect(stored).toHaveLength(7);
   });
 });

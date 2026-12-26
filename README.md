@@ -17,7 +17,7 @@ Mobile-first real-time cricket match centre: Next.js + Tailwind web client (`web
                             |         |        ^
                             |         |        | async (non-blocking)
                             |         +-> [ Leaderboard Publisher ]
-                            +---> [ Bounded AI Commentary Queue ] -> Gemini / Groq (or Template)
+                            +---> [ 6-Ball / 15s Commentary Batcher ] -> Gemini / Groq (or Template)
 ```
 
 - **One source of truth:** `matches`, `balls` (with `non_striker` and running innings snapshots), `predictions`, `over_results`, `chat_messages`, and `users` live in Postgres (`api/migrations/001`–`004`).
@@ -55,6 +55,7 @@ Review `api/.env` and replace placeholder credentials for production use. Defaul
 | `LLM_PROVIDER` | No | `'gemini'` (default) or `'groq'` |
 | `LLM_MODEL` | No | Defaults to `gemini-3.5-flash-lite` (Gemini) or `openai/gpt-oss-20b` (Groq) |
 | `LLM_API_KEY` | No | Optional; empty runs deterministic word-list, template, and `/ask` fallbacks |
+| `LLM_DAILY_COMMENTARY_LIMIT` | No | Max UTC-daily LLM commentary calls (default `350`); reserves quota for Moderation & Ask |
 
 ### 3. Install, Migrate, Test, Build, Run
 ```bash
@@ -98,9 +99,9 @@ npm run loadtest -- http://localhost:3001 --duration 10
 ## Live Deployment & Verification Status
 
 - **Live link:** *Pending deployment (Render Web Service + Neon Postgres).*
-- **Not verified yet (honest status):**
-  1. **Real LLM calls:** All tests and local checks ran with mocked `fetch` or offline fallbacks (`LLM_API_KEY` unset). Live Gemini / Groq API calls must still be verified with a real key.
-  2. **Live cloud deployment:** Both `api/` (against local Docker Postgres) and `web/` (against local `api/` on `:3001`) are verified locally; deploying to Render + Neon / Vercel and verifying the live production URLs is pending.
+- **Verification status (honest snapshot):**
+  1. **Live Groq API verified:** Real Groq (`openai/gpt-oss-20b`) batch commentary, moderation, and `/ask` were verified locally against live Postgres and WS (`4` API batch calls during a 1-minute window producing `llm` lines without hitting `429`; note Groq free tier imposes tight `10 RPM` / `100 RPD` caps per model).
+  2. **Gemini key & live cloud deployment pending:** Default Gemini (`gemini-3.5-flash-lite`, checked on `ai.google.dev/gemini-api/docs/models`) has been tested via mocks; verifying live Gemini API calls with a real key and deploying to Render + Neon / Vercel remain pending.
 
 ---
 
@@ -137,5 +138,10 @@ npm run loadtest -- http://localhost:3001 --duration 10
 - **Stored ball snapshots:** Storing `non_striker`, `innings_runs`, `innings_wickets`, and `innings_legal_balls` per ball row trades a few bytes per row for O(1) `?since=` replay accuracy and clean simulator resume after restarts.
 - **Cricket notation:** Commentary uses `(completedOvers).(ball)` (e.g. `0.5` for the 5th ball of over 1, `0.6` for the 6th ball before `score.overs` flips to `1.0`).
 - **Mid-over innings end:** A 10th wicket mid-over scores that partial over on the runs made in it (`applied.overEnded || applied.inningsEnded`); unbowled future overs stay unscored (`points = NULL`).
-- **Commentary 429 cooldown:** On free-tier LLM `429` responses, commentary pauses for a cooldown and uses deterministic templates so Moderation and Ask keep priority.
+- **AI commentary batching & rate-limit budget:**
+  - `ai.service.ts` buffers deliveries into batches of up to **`6` balls or `15 s`** (`1` LLM call returning one line per `seq`), runs `isCommentaryGrounded` per line, falls back individually to templates for invalid lines, and stores `commentary_source` (`'llm' | 'template'`, migration `005`) in Postgres.
+  - LLM commentary only triggers while **at least one WebSocket client is connected** (`hub.getClientCount(matchId) > 0`); otherwise `'template'` commentary is written immediately.
+  - `LLM_DAILY_COMMENTARY_LIMIT` (default `350`/UTC day) caps daily commentary LLM requests so Moderation (`POST /chat`) and `POST /ask` retain quota.
+  - On HTTP `429`, commentary respects `Retry-After` with at least a **`60 s` cooldown** without retrying failed batches in a loop, and never delays live `"type":"ball"` delivery.
+  - Default provider is `gemini` (`gemini-3.5-flash-lite`, verified against Google Gemini API docs).
 - **Web auth session (`localStorage`):** `web/` persists `{ token, user }` in `localStorage` across reloads so Bearer auth stays untouched on `api/`. Any XSS vulnerability in `web/` could read `localStorage`, so all fan names and chat text are rendered strictly as plain text.

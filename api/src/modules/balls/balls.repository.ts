@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import type { BallSnapshot } from '../../simulator/engine.js';
 import type { MatchRow } from '../matches/matches.repository.js';
-import type { BallRecord, ExtraType, WicketType } from './ball.serializer.js';
+import type { BallRecord, CommentarySource, ExtraType, WicketType } from './ball.serializer.js';
 
 export interface BallsQueryable {
   query<T extends pg.QueryResultRow = pg.QueryResultRow>(
@@ -47,6 +47,7 @@ const BALL_SELECT_COLUMNS = `
   innings_wickets AS "inningsWickets",
   innings_legal_balls AS "inningsLegalBalls",
   commentary,
+  commentary_source AS "commentarySource",
   created_at AS "createdAt"
 `;
 
@@ -209,15 +210,16 @@ export async function setBallCommentaryOnce(
   matchId: string,
   seq: number,
   commentary: string,
+  source: CommentarySource = 'template',
 ): Promise<boolean> {
   const result = await db.query<{ seq: number }>(
     `
     UPDATE balls
-    SET commentary = $3
+    SET commentary = $3, commentary_source = $4
     WHERE match_id = $1 AND seq = $2 AND commentary IS NULL
     RETURNING seq
     `,
-    [matchId, seq, commentary],
+    [matchId, seq, commentary, source],
   );
   return result.rows.length > 0;
 }

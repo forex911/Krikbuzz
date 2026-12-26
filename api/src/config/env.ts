@@ -80,6 +80,13 @@ const envSchema = z
         const trimmed = value?.trim();
         return trimmed && trimmed.length > 0 ? trimmed : undefined;
       }),
+    LLM_DAILY_COMMENTARY_LIMIT: z.coerce
+      .number({
+        invalid_type_error: 'LLM_DAILY_COMMENTARY_LIMIT must be a valid integer',
+      })
+      .int('LLM_DAILY_COMMENTARY_LIMIT must be an integer')
+      .min(0, 'LLM_DAILY_COMMENTARY_LIMIT must be at least 0')
+      .default(350),
   })
   .transform((data) => ({
     PORT: data.PORT,
@@ -92,6 +99,7 @@ const envSchema = z
     LLM_PROVIDER: data.LLM_PROVIDER,
     LLM_MODEL: data.LLM_MODEL ?? DEFAULT_LLM_MODELS[data.LLM_PROVIDER],
     LLM_API_KEY: data.LLM_API_KEY,
+    LLM_DAILY_COMMENTARY_LIMIT: data.LLM_DAILY_COMMENTARY_LIMIT,
   }));
 
 export type Env = z.infer<typeof envSchema>;

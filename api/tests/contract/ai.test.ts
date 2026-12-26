@@ -99,6 +99,8 @@ describe('Module 7 contract: async commentary, replay with commentary, and groun
       db: pool,
       llmAdapter: delayedLlm,
       broadcastCommentary: (id, msg) => hub.broadcast(id, msg),
+      hasActiveWsClients: (id) => hub.getClientCount(id) > 0,
+      batchWindowMs: 25,
     });
     const app = createApp({
       webOrigin: 'http://localhost:3000',
@@ -195,6 +197,126 @@ describe('Module 7 contract: async commentary, replay with commentary, and groun
       });
       wsReplay.close();
       expect(replayedBall.commentary).toBe(commentaryText);
+    } finally {
+      await aiService.drain();
+      await hub.close();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  it('batches 6 balls into 1 LLM call with Postgres commentary_source tracking and bypasses LLM when 0 WS clients are connected', async () => {
+    const matchId = await createTestMatch('m7-batch-source');
+    let batchFetchCalls = 0;
+
+    const batchLlm = createLlmAdapter({
+      provider: 'groq',
+      model: 'openai/gpt-oss-20b',
+      apiKey: 'fake-key',
+      fetchFn: async (_url, init) => {
+        batchFetchCalls++;
+        const parsed = JSON.parse(String(init?.body)) as {
+          messages: Array<{ content: string }>;
+        };
+        const payload = JSON.parse(parsed.messages[1]?.content ?? '{}') as {
+          balls: Array<{ seq: number; ballNotation: string; batter: string }>;
+        };
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    lines: payload.balls.map((b, idx) => ({
+                      seq: b.seq,
+                      text:
+                        idx === 2
+                          ? `${b.ballNotation} ${b.batter} reaches his 999th milestone!` // fails grounding
+                          : `${b.ballNotation} ${b.batter} works it cleanly.`,
+                    })),
+                  }),
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const ballsService = createBallsService({ pool, rng: () => 0.5 });
+    const server = http.createServer();
+    const hub = createRealtimeHub({ server, db: pool });
+    const aiService = createAiService({
+      db: pool,
+      llmAdapter: batchLlm,
+      broadcastCommentary: (id, msg) => hub.broadcast(id, msg),
+      hasActiveWsClients: (id) => hub.getClientCount(id) > 0,
+      batchSize: 6,
+      batchWindowMs: 15_000,
+    });
+    const app = createApp({
+      webOrigin: 'http://localhost:3000',
+      checkDbHealth: () => checkDbHealth(pool),
+      db: pool,
+      jwtSecret,
+      ballsService,
+      predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: batchLlm }),
+      aiService,
+    });
+    server.on('request', app);
+
+    ballsService.onBallCommitted((event) => {
+      hub.broadcast(event.matchId, event.ball);
+      aiService.enqueueCommentary(event);
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', () => resolve());
+    });
+
+    try {
+      const addr = server.address();
+      if (addr === null || typeof addr === 'string') {
+        throw new Error('Expected numeric port');
+      }
+
+      // 1) With 0 WS clients connected: 0 LLM calls, template stored in DB.
+      await ballsService.bowlNextBall(matchId);
+      await aiService.drain();
+      expect(batchFetchCalls).toBe(0);
+
+      // 2) Connect 1 WS client -> bowl 6 balls -> triggers 1 batch LLM call without waiting 15s.
+      const ws = new WebSocket(`ws://127.0.0.1:${addr.port}/ws?matchId=${matchId}&since=0`);
+      await new Promise<void>((resolve, reject) => {
+        ws.once('open', () => resolve());
+        ws.once('error', reject);
+      });
+      await new Promise((r) => setTimeout(r, 40));
+
+      for (let i = 0; i < 6; i++) {
+        await ballsService.bowlNextBall(matchId);
+      }
+      await aiService.drain();
+      ws.close();
+
+      expect(batchFetchCalls).toBe(1);
+
+      const rows = await pool.query<{ seq: number; commentary_source: string | null }>(
+        'SELECT seq, commentary_source FROM balls WHERE match_id = $1 ORDER BY seq ASC',
+        [matchId],
+      );
+      expect(rows.rows.map((r) => r.commentary_source)).toEqual([
+        'template', // seq 1 (no WS client)
+        'llm',
+        'llm',
+        'template', // seq 4 (index 2 in batch failed grounding -> template fallback)
+        'llm',
+        'llm',
+        'llm',
+      ]);
     } finally {
       await aiService.drain();
       await hub.close();

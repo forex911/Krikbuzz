@@ -1,5 +1,6 @@
 export type ExtraType = 'wide' | 'noball' | null;
 export type WicketType = 'bowled' | 'caught' | 'lbw' | 'runout' | 'stumped' | null;
+export type CommentarySource = 'llm' | 'template';
 
 export interface BallScore {
   runs: number;
@@ -43,6 +44,7 @@ export interface BallRecord {
   inningsWickets: number;
   inningsLegalBalls: number;
   commentary: string | null;
+  commentarySource?: CommentarySource | null;
   createdAt: Date;
 }
 

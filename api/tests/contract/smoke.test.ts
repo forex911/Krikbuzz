@@ -199,6 +199,19 @@ describe('Module 9 end-to-end backend contract smoke test', () => {
       expect(balls).toHaveLength(6);
       expect(balls[5]?.commentary).toContain('0.6');
 
+      const sourceRows = await pool.query<{ commentary_source: string | null }>(
+        'SELECT commentary_source FROM balls WHERE match_id = $1 ORDER BY seq ASC',
+        [matchId],
+      );
+      expect(sourceRows.rows.map((r) => r.commentary_source)).toEqual([
+        'template',
+        'template',
+        'template',
+        'template',
+        'template',
+        'template',
+      ]);
+
       const lbRes = await request(base).get(`/api/matches/${matchId}/leaderboard`);
       expect(lbRes.status).toBe(200);
       expect(lbRes.body).toEqual({ entries: [{ name: 'SmokeFan', points: 10 }] });
