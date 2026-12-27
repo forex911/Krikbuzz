@@ -385,7 +385,7 @@ export function AboutView() {
             Built by
           </h2>
           <p className="mt-2 text-[15px] font-semibold text-[var(--text-primary)]">
-            Siva
+            Sivasubramaniyan C
           </p>
           <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
             B.Tech AI &amp; Data Science, Dr. NGP Institute of Technology,
