@@ -325,4 +325,208 @@ describe('Free-tier limits contract: /api/live, idle pause/resume/restart, pool 
     const ball21 = await resilientService.bowlNextBall(matchId);
     expect(ball21.seq).toBe(21);
   });
+
+  it('uses templates and makes zero LLM commentary calls with 0 WS clients even when SIMULATOR_IDLE_MINUTES=0, then resumes LLM when a viewer connects', async () => {
+    const matchId = await createTestMatch('limits-ws-llm-gate');
+    let llmBatchCalls = 0;
+
+    const trackedLlm = createLlmAdapter({
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+      apiKey: 'fake-key',
+      fetchFn: async (_url, init) => {
+        llmBatchCalls++;
+        const body = JSON.parse(String(init?.body)) as {
+          contents: Array<{ parts: Array<{ text: string }> }>;
+        };
+        const payload = JSON.parse(body.contents[0]?.parts[0]?.text ?? '{}') as {
+          balls: Array<{ seq: number; ballNotation: string; bowler: string; batter: string }>;
+        };
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        lines: payload.balls.map((b) => ({
+                          seq: b.seq,
+                          text: `${b.ballNotation} ${b.bowler} to ${b.batter}, pushed cleanly for 1.`,
+                        })),
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    const ballsService = createBallsService({ pool, rng: () => 0.5 });
+    const server = http.createServer();
+    const hub = createRealtimeHub({ server, db: pool });
+    const aiService = createAiService({
+      db: pool,
+      llmAdapter: trackedLlm,
+      broadcastCommentary: (id, msg) => hub.broadcast(id, msg),
+      hasActiveWsClients: (id) => hub.getClientCount(id) > 0,
+      batchSize: 2,
+      batchWindowMs: 25,
+    });
+
+    ballsService.onBallCommitted((event) => {
+      hub.broadcast(event.matchId, event.ball);
+      aiService.enqueueCommentary(event);
+    });
+
+    // SIMULATOR_IDLE_MINUTES=0 (idleTimeoutMs=0): simulator keeps bowling even with 0 viewers.
+    const loop = createSimulatorLoop({
+      matchId,
+      intervalMs: 20,
+      idleTimeoutMs: 0,
+      hasActiveClients: () => hub.getClientCount(matchId) > 0,
+      bowlNextBall: (id) => ballsService.bowlNextBall(id),
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', () => resolve());
+    });
+
+    try {
+      const addr = server.address();
+      if (addr === null || typeof addr === 'string') {
+        throw new Error('Expected numeric port');
+      }
+
+      // 1. 0 WS clients + idleTimeoutMs=0 -> keeps bowling, uses templates, 0 LLM calls
+      loop.start();
+      await new Promise((r) => setTimeout(r, 75));
+      await loop.stop();
+      await aiService.drain();
+
+      expect(llmBatchCalls).toBe(0);
+      const offlineRows = await pool.query<{ seq: number; commentary_source: string | null }>(
+        'SELECT seq, commentary_source FROM balls WHERE match_id = $1 ORDER BY seq ASC',
+        [matchId],
+      );
+      expect(offlineRows.rows.length).toBeGreaterThanOrEqual(2);
+      expect(offlineRows.rows.every((r) => r.commentary_source === 'template')).toBe(true);
+      const seqAfterOffline = offlineRows.rows[offlineRows.rows.length - 1]?.seq ?? 0;
+
+      // 2. Connect WS viewer -> simulator bowls 2 more balls -> LLM batch commentary runs!
+      const ws = new WebSocket(
+        `ws://127.0.0.1:${addr.port}/ws?matchId=${matchId}&since=${seqAfterOffline}`,
+      );
+      await new Promise<void>((resolve, reject) => {
+        ws.once('open', () => resolve());
+        ws.once('error', reject);
+      });
+      await new Promise((r) => setTimeout(r, 25));
+
+      await ballsService.bowlNextBall(matchId);
+      await ballsService.bowlNextBall(matchId);
+      await aiService.drain();
+      expect(llmBatchCalls).toBe(1);
+
+      // 3. Disconnect viewer -> subsequent balls go back to templates with zero extra LLM calls
+      ws.close();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(hub.getClientCount(matchId)).toBe(0);
+
+      await ballsService.bowlNextBall(matchId);
+      await ballsService.bowlNextBall(matchId);
+      await aiService.drain();
+      expect(llmBatchCalls).toBe(1);
+
+      const finalRows = await pool.query<{ seq: number; commentary_source: string | null }>(
+        'SELECT seq, commentary_source FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq ASC',
+        [matchId, seqAfterOffline],
+      );
+      expect(finalRows.rows.map((r) => r.commentary_source)).toEqual([
+        'llm',
+        'llm',
+        'template',
+        'template',
+      ]);
+    } finally {
+      await loop.stop();
+      await aiService.drain();
+      await hub.close();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+  });
+
+  it('counts GET /api/matches/:id/balls?since= as match activity and resumes a paused simulator', async () => {
+    const matchId = await createTestMatch('limits-balls-resume');
+    let nowMs = 8_000_000;
+    const seenActivityIds: Array<string | undefined> = [];
+
+    const ballsService = createBallsService({ pool, rng: () => 0.5 });
+    const loop = createSimulatorLoop({
+      matchId,
+      intervalMs: 25,
+      idleTimeoutMs: 60,
+      now: () => nowMs,
+      hasActiveClients: () => false,
+      bowlNextBall: (id) => ballsService.bowlNextBall(id),
+    });
+
+    const app = createApp({
+      webOrigin: 'http://localhost:3000',
+      checkDbHealth: () => checkDbHealth(pool),
+      db: pool,
+      jwtSecret,
+      ballsService,
+      predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
+      onMatchActivity: (id) => {
+        seenActivityIds.push(id);
+        if (id === undefined || id === matchId) {
+          loop.notifyActivity();
+        }
+      },
+    });
+
+    try {
+      // Confirm exact 'demo' balls URL triggers activity tracking without altering dev demo data
+      const demoBallsRes = await request(app).get('/api/matches/demo/balls?since=999999999');
+      expect(demoBallsRes.status).toBe(200);
+      expect(seenActivityIds).toContain('demo');
+
+      // Let isolated match simulator bowl startup window, then pause
+      loop.start();
+      await new Promise((r) => setTimeout(r, 45));
+      nowMs += 80;
+      await new Promise((r) => setTimeout(r, 45));
+      expect(loop.isPaused()).toBe(true);
+
+      const pausedBalls = await ballsService.listBallsSince(matchId, 0);
+      const seqAtPause = pausedBalls[pausedBalls.length - 1]?.seq ?? 0;
+      expect(seqAtPause).toBeGreaterThanOrEqual(1);
+
+      // GET /balls?since= on the paused match resumes the simulator immediately
+      const resumeRes = await request(app).get(`/api/matches/${matchId}/balls?since=${seqAtPause}`);
+      expect(resumeRes.status).toBe(200);
+      expect(seenActivityIds).toContain(matchId);
+      expect(loop.isPaused()).toBe(false);
+
+      await new Promise((r) => setTimeout(r, 50));
+      const resumedBalls = await ballsService.listBallsSince(matchId, seqAtPause);
+      expect(resumedBalls.length).toBeGreaterThanOrEqual(1);
+      expect(resumedBalls[0]?.seq).toBe(seqAtPause + 1);
+    } finally {
+      await loop.stop();
+    }
+  });
 });

@@ -306,6 +306,9 @@ export function createAiService(deps: {
         : true;
 
       if (!hasActiveWsClients(event.matchId) || !adapterEligible) {
+        if (bufferMatchId === event.matchId && bufferedFacts.length > 0) {
+          flushBufferedBatch();
+        }
         persistTemplatesImmediately(event.matchId, [fact]);
         return;
       }
