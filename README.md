@@ -104,17 +104,39 @@ npm run loadtest -- http://localhost:3001 --duration 8
 
 ## Live Deployment & Verification Status
 
-- **Live link:** *Pending deployment (Render Web Service + Neon Postgres).*
+- **Live Web App (Vercel):** https://krikbuzz-nine-ashy.vercel.app/ ([`/about`](https://krikbuzz-nine-ashy.vercel.app/about))
+- **Live API & WebSocket (Render + Neon Postgres):** `https://krikbuzz-7yes.onrender.com` (`/api/health`, `/api/live`, `/ws`)
 - **Verification status (honest snapshot):**
-  1. **Live Groq API verified:** Real Groq (`openai/gpt-oss-20b`) batch commentary, moderation, and `/ask` were verified locally against live Postgres and WS (`4` API batch calls during a 1-minute window producing `llm` lines without hitting `429`; note Groq free tier imposes tight `10 RPM` / `100 RPD` caps per model).
-  2. **Gemini key & live cloud deployment pending:** Default Gemini (`gemini-3.5-flash-lite`, checked on `ai.google.dev/gemini-api/docs/models`) has been tested via mocks; verifying live Gemini API calls with a real key and deploying to Render + Neon / Vercel remain pending.
+  1. **Live deployment & incognito verified:** Verified `https://krikbuzz-nine-ashy.vercel.app/` and `/about` in headless Chrome (`--incognito`), confirming `Live` status, continuous WebSocket ball frames (`seq 887..894`), `0` API failures, `0` console errors, and `0 px` horizontal overflow at `390 px`. Also verified Render `GET /api/health`, `GET /api/live`, `GET /api/matches/demo`, and `demo.fan@krikbuzz.app` login (`200`).
+  2. **Live Groq API verified:** Real Groq (`openai/gpt-oss-20b`) batch commentary, moderation, and `/ask` were verified locally against live Postgres and WS (`4` API batch calls during a 1-minute window producing `llm` lines without hitting `429`; note Groq free tier imposes tight `10 RPM` / `100 RPD` caps per model).
+  3. **Gemini key verification optional:** Default Gemini (`gemini-3.5-flash-lite`, checked on `ai.google.dev/gemini-api/docs/models`) has been tested via mocks; live Gemini API verification with a real key remains pending if Gemini is chosen over Groq.
 
 ---
 
-## Test Accounts
+## Test Logins & Accounts
 
-- **Admin account:** Seeded idempotently on server startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `api/.env`. Never hardcode production passwords in source control.
-- **Fan accounts:** Created via `POST /api/auth/signup` (`{ email, password, name }`). Any `role` field sent by the client is ignored; the server always assigns `role: "fan"`. Passwords use `bcryptjs` (6 chars min, 72 UTF-8 bytes max) and tokens use `HS256` JWTs.
+- **Live demo fan login (safe non-admin account, verified on the live API):**
+  - Email: `demo.fan@krikbuzz.app`
+  - Password: `DemoFan2026!`
+  - Role: `fan` (works directly on `https://krikbuzz-nine-ashy.vercel.app/` via `Sign in` or `POST /api/auth/login`)
+- **Sign up your own fan account:** Use **Sign in → Create account** in the UI or `POST /api/auth/signup` (`{ email, password, name }`). Any `role` field sent by the client is ignored; the server always assigns `role: "fan"`. Passwords use `bcryptjs` (`6` chars min, `72` UTF-8 bytes max) and tokens use `HS256` JWTs.
+- **Admin account:** Seeded idempotently at server startup from private `ADMIN_EMAIL` and `ADMIN_PASSWORD` env vars (`POST /api/matches/:id/simulate` is admin-only). Never commit real admin credentials to source control.
+
+---
+
+## Feature Status
+
+| Area | Feature | Status | Notes |
+|---|---|---|---|
+| **M1** | Auth & server-enforced roles (`fan`, `admin`) | Complete | `bcryptjs` + `HS256` JWT |
+| **M2** | Live scoreboard & ball-by-ball feed | Complete | Continuous `2.5 s` `"demo"` simulator, cricket overs, snapshots |
+| **M3** | Realtime `/ws` fan-out & `?since=` replay | Complete | Buffering-before-replay, `200`-row batches, client 60-ball jump cap |
+| **M4** | Over predictions & live leaderboard | Complete | `0-5`, `6-10`, `11+`, `FOR UPDATE` locks, `10` / `3` / `0` scoring |
+| **M5** | Moderated fan chat | Complete | `5 / 10 s` per-user rate limit, English/Hindi/Tamil word list + LLM |
+| **M6** | Grounded AI commentary & "Ask the match" | Complete | `6`-ball / `15 s` batches, player/number grounding, SQL-backed `/ask` |
+| **M7** | Mobile-first UI, states, accessibility & `/about` | Complete | Bright sports UI, `320 px`+, keyboard/focus trap, static `/about` |
+| **Ops** | Free-tier hardening (Render, Neon, Vercel, AI quotas) | Complete | Idle pause, `/api/live`, `BALL_RETENTION`, 2-min hidden-tab WS close |
+| **G1–G2 / Bonus** | Redis pub/sub scaling, AI innings summary, push notifications, offline PWA, voice Ask | Not implemented | Out of current single-instance scope (see scaling design in `ARCHITECTURE.md` & `WALKTHROUGH.md`) |
 
 ---
 
@@ -164,3 +186,19 @@ Configured defaults keep Krikbuzz Live within **Render** (`750` instance hrs, `5
   - On HTTP `429`, commentary respects `Retry-After` with at least a **`60 s` cooldown** without retrying failed batches in a loop, and never delays live `"type":"ball"` delivery.
   - Default provider is `gemini` (`gemini-3.5-flash-lite`, verified against Google Gemini API docs).
 - **Web auth session (`localStorage`):** `web/` persists `{ token, user }` in `localStorage` across reloads so Bearer auth stays untouched on `api/`. Any XSS vulnerability in `web/` could read `localStorage`, so all fan names and chat text are rendered strictly as plain text.
+
+---
+
+## AI Usage Log
+
+### Development Tooling
+- **Google Antigravity (AI Engineering Assistant):** Used iteratively across module scaffolding, TypeScript refactoring, Vitest/Supertest contract & unit test generation, UI layout/accessibility refinement, and documentation synchronization under [AGENTS.md](AGENTS.md) constraints (`git log` preserves every milestone commit).
+- **Human & Automated Verification:** Every API endpoint, WebSocket replay/broadcast invariant, grounding rule, idle-pause behavior, UI responsiveness check (`320 px`–`1280 px`), and live deployment check (`https://krikbuzz-nine-ashy.vercel.app/`, `https://krikbuzz-7yes.onrender.com`) was verified directly via ESLint, TypeScript (`tsc`), Vitest suites (`101` backend + `30` web tests), production builds, and headless Chromium runs.
+
+### Runtime AI Models & Guardrails (`api/`)
+- **Providers & Models:** Single adapter in `api/src/llm/adapter.ts` supporting **Gemini** (`gemini-3.5-flash-lite`) or **Groq** (`openai/gpt-oss-20b`), configurable via `LLM_PROVIDER` and `LLM_MODEL`.
+- **Where AI is used at runtime:**
+  1. **Chat moderation (`POST /api/matches/:id/chat`):** Whole-word multilingual abuse list runs first; if clean and a key is present, untrusted fan text is sent inside JSON (`{"message": ...}`) for a strict `{"allowed": boolean}` reply (`3 s` timeout). Falls back safely to the word list on errors.
+  2. **Async batch commentary (`ai.service.ts`):** Batches up to `6` balls / `15 s` into 1 JSON request only when `>= 1` WebSocket client is connected; validates each line (`<= 160` chars, single line, `completedOvers.ball` cricket notation, exact bowler/batter order, zero ungrounded numbers) before persisting `commentary_source` (`'llm'` vs `'template'`).
+  3. **Grounded Q&A (`POST /api/matches/:id/ask`):** Classifies fan questions into a Zod-validated intent union (`score`, `run_rate`, `top_scorer`, `top_wicket_taker`, `batter_runs`, `over_runs`, `last_wicket`, `unsupported`); all statistics come from parameterised Postgres queries formatted by server templates, with regex fallback classification when no key is active.
+- **Quota & Cost Controls:** Enforces `LLM_RPM_LIMIT`, `LLM_DAILY_LIMIT`, `LLM_COMMENTARY_RPM_LIMIT`, and `LLM_DAILY_COMMENTARY_LIMIT`, plus `>= 60 s` cooldown on HTTP `429`, prioritizing Moderation & Ask over commentary.

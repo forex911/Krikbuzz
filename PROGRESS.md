@@ -147,7 +147,7 @@
 
 ### Static Hackathon `/about` Page (`web/`)
 - **What was built (`web/` only; `api/` untouched):**
-  - Added static `/about` route ([about/page.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/app/about/page.tsx)) and [AboutView.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/AboutView.tsx) with Hero (`"Live demo uses a simulated match."` + `Watch the live demo`), Problem, Features (`10`/`3` scoring, live feed, reconnect, moderated chat, AI commentary, Ask), `320 px`-safe HTML/CSS pipeline diagram, Engineering (including plain reconnect & long-absence 60-ball resync), Tech Stack from `package.json`/config, How to Try It, Built by Siva + GitHub link (`https://github.com/forex911/Krikbuzz`), and footer disclaimer (`"Demo project with a simulated match. Not affiliated with Cricbuzz or any cricket board."`).
+  - Added static `/about` route ([about/page.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/app/about/page.tsx)) and [AboutView.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/AboutView.tsx) with Hero (`"Live demo uses a simulated match."` + `Watch the live demo`), Problem, Features (`10`/`3` scoring, live feed, reconnect, moderated chat, AI commentary, Ask), `320 px`-safe HTML/CSS pipeline diagram, Engineering (including plain reconnect & long-absence 60-ball resync), Tech Stack from `package.json`/config, How to Try It, Built by Sivasubramaniyan Csubramaniyan C + GitHub link (`https://github.com/forex911/Krikbuzz`), and footer disclaimer (`"Demo project with a simulated match. Not affiliated with Cricbuzz or any cricket board."`).
   - Added `About` link to [Scoreboard.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/Scoreboard.tsx) (`44 px` height, non-crowding at `320 px`) and `ArrowLeftIcon` / `ArrowRightIcon` to [Icons.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/Icons.tsx).
 - **Local verification:**
   - `web/`: `npm run lint`, `npm test` (`30 passed` across 5 files), `npx tsc --noEmit`, `npm run build` (static `/about`).
@@ -155,11 +155,11 @@
 
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
-  - Set Render Health Check Path to `GET /api/live`, verify `200 {"status":"ok"}`, and verify `GET https://<render-service>.onrender.com/api/health` returns `200 {"status":"ok"}` against Neon Postgres.
-  - Time the first ball after Render + Neon wake from idle/suspend (verify `<= 3 s` against live Neon; record real delay).
+  - Confirmed `https://krikbuzz-7yes.onrender.com/api/health` (`200 {"status":"ok"}`), `/api/live` (`200 {"status":"ok"}`), `/api/matches/demo` (`200`), and `https://krikbuzz-nine-ashy.vercel.app/` (`/` + `/about` in Chrome `--incognito` receiving live WS ball frames with `0` errors).
+  - Time the first ball specifically after Render + Neon wake from idle/suspend (`<= 3 s` budget against a sleeping Neon compute).
 - **Module 2 (`02-auth`):**
-  - Confirm `POST https://<render-service>.onrender.com/api/auth/signup` creates a `fan` user and returns a valid token.
-  - Confirm `POST https://<render-service>.onrender.com/api/auth/login` succeeds for both the new fan user and the seeded admin account from Render env.
+  - Verified live `POST https://krikbuzz-7yes.onrender.com/api/auth/signup` (`201`) and `POST /api/auth/login` (`200`) with non-admin fan `demo.fan@krikbuzz.app`.
+  - Confirm seeded admin account login succeeds against Render env when running `/simulate`.
 - **Module 3 (`03-match-data`):**
   - Confirm `GET https://<render-service>.onrender.com/api/matches` returns `"demo"` advancing over time (`SIMULATOR_ENABLED=true`).
   - Confirm `GET /api/matches/demo/balls?since=0` returns serialized `"type":"ball"` events and `POST /api/matches/demo/simulate` allows admin (`201`) and rejects fan (`403`).
