@@ -14,6 +14,9 @@ import { createLlmProvider, LlmRateLimitError, type LlmProvider } from './provid
 export const DEFAULT_LLM_TIMEOUT_MS = 3_000;
 export const DEFAULT_BATCH_COMMENTARY_TIMEOUT_MS = 8_000;
 export const DEFAULT_COMMENTARY_COOLDOWN_MS = 60_000;
+export const DEFAULT_LLM_RPM_LIMIT = 10;
+export const DEFAULT_LLM_DAILY_LIMIT = 400;
+export const DEFAULT_COMMENTARY_RPM_LIMIT = 4;
 export const DEFAULT_DAILY_COMMENTARY_LIMIT = 350;
 
 const moderationResponseSchema = z.object({
@@ -124,6 +127,10 @@ export interface CommentaryStats {
   callsToday: number;
   utcDay: string;
   cooldownRemainingMs: number;
+  totalCallsToday: number;
+  totalDailyLimit: number;
+  rpmCalls: number;
+  rpmLimit: number;
 }
 
 export interface AskClassificationResult {
@@ -171,6 +178,9 @@ export function createLlmAdapter(deps: {
   timeoutMs?: number;
   batchTimeoutMs?: number;
   commentaryCooldownMs?: number;
+  rpmLimit?: number;
+  dailyLimit?: number;
+  commentaryRpmLimit?: number;
   dailyCommentaryLimit?: number;
   now?: () => number;
   fetchFn?: typeof fetch;
@@ -184,10 +194,20 @@ export function createLlmAdapter(deps: {
     deps.commentaryCooldownMs ?? DEFAULT_COMMENTARY_COOLDOWN_MS,
     DEFAULT_COMMENTARY_COOLDOWN_MS,
   );
+  const rpmLimit = Math.max(0, deps.rpmLimit ?? DEFAULT_LLM_RPM_LIMIT);
+  const dailyLimit = Math.max(0, deps.dailyLimit ?? DEFAULT_LLM_DAILY_LIMIT);
+  const commentaryRpmLimit = Math.max(
+    0,
+    deps.commentaryRpmLimit ?? DEFAULT_COMMENTARY_RPM_LIMIT,
+  );
   const dailyCommentaryLimit = Math.max(
     0,
     deps.dailyCommentaryLimit ?? DEFAULT_DAILY_COMMENTARY_LIMIT,
   );
+  const reservedRpm =
+    rpmLimit > 0 ? Math.min(4, Math.max(1, Math.floor(rpmLimit * 0.3))) : 0;
+  const reservedDaily =
+    dailyLimit > 0 ? Math.min(50, Math.max(1, Math.floor(dailyLimit * 0.2))) : 0;
   const now = deps.now ?? Date.now;
   const onError =
     deps.onError ??
@@ -209,25 +229,85 @@ export function createLlmAdapter(deps: {
 
   let commentaryCooldownUntilMs = 0;
   let activePriorityCalls = 0;
-  let commentaryDay = new Date(now()).toISOString().slice(0, 10);
+  let usageDay = new Date(now()).toISOString().slice(0, 10);
+  let totalCallsToday = 0;
   let commentaryCallsToday = 0;
+  const totalTimestampsMs: number[] = [];
+  const commentaryTimestampsMs: number[] = [];
 
-  const syncCommentaryDay = (): void => {
+  const pruneWindow = (timestamps: number[], currentMs: number): void => {
+    const cutoff = currentMs - 60_000;
+    while (timestamps.length > 0 && (timestamps[0] ?? 0) <= cutoff) {
+      timestamps.shift();
+    }
+  };
+
+  const syncUsageDay = (): void => {
     const today = new Date(now()).toISOString().slice(0, 10);
-    if (today !== commentaryDay) {
-      commentaryDay = today;
+    if (today !== usageDay) {
+      usageDay = today;
+      totalCallsToday = 0;
       commentaryCallsToday = 0;
     }
   };
 
+  const recordCall = (isCommentary: boolean): void => {
+    const currentMs = now();
+    syncUsageDay();
+    pruneWindow(totalTimestampsMs, currentMs);
+    totalTimestampsMs.push(currentMs);
+    totalCallsToday++;
+    if (isCommentary) {
+      pruneWindow(commentaryTimestampsMs, currentMs);
+      commentaryTimestampsMs.push(currentMs);
+      commentaryCallsToday++;
+    }
+  };
+
+  const canCallPriority = (): boolean => {
+    const currentMs = now();
+    syncUsageDay();
+    pruneWindow(totalTimestampsMs, currentMs);
+    if (provider === null) {
+      return false;
+    }
+    if (dailyLimit > 0 && totalCallsToday >= dailyLimit) {
+      return false;
+    }
+    if (rpmLimit > 0 && totalTimestampsMs.length >= rpmLimit) {
+      return false;
+    }
+    return true;
+  };
+
   const canCallCommentary = (): boolean => {
-    syncCommentaryDay();
-    return (
-      provider !== null &&
-      activePriorityCalls === 0 &&
-      now() >= commentaryCooldownUntilMs &&
-      commentaryCallsToday < dailyCommentaryLimit
-    );
+    const currentMs = now();
+    syncUsageDay();
+    pruneWindow(totalTimestampsMs, currentMs);
+    pruneWindow(commentaryTimestampsMs, currentMs);
+    if (
+      provider === null ||
+      activePriorityCalls > 0 ||
+      currentMs < commentaryCooldownUntilMs
+    ) {
+      return false;
+    }
+    if (commentaryRpmLimit === 0 || dailyCommentaryLimit === 0) {
+      return false;
+    }
+    if (commentaryCallsToday >= dailyCommentaryLimit) {
+      return false;
+    }
+    if (commentaryTimestampsMs.length >= commentaryRpmLimit) {
+      return false;
+    }
+    if (dailyLimit > 0 && totalCallsToday >= Math.max(0, dailyLimit - reservedDaily)) {
+      return false;
+    }
+    if (rpmLimit > 0 && totalTimestampsMs.length >= Math.max(0, rpmLimit - reservedRpm)) {
+      return false;
+    }
+    return true;
   };
 
   const applyRateLimitCooldown = (err: unknown): void => {
@@ -239,11 +319,12 @@ export function createLlmAdapter(deps: {
 
   return {
     async moderateText(text: string): Promise<ModerationResult> {
-      if (!provider) {
+      if (!canCallPriority() || !provider) {
         return { allowed: true, source: 'fallback' };
       }
 
       activePriorityCalls++;
+      recordCall(false);
       try {
         const raw = await provider.generateJson({
           systemPrompt: MODERATION_SYSTEM_PROMPT,
@@ -270,24 +351,30 @@ export function createLlmAdapter(deps: {
     canCallCommentary,
 
     getCommentaryStats(): CommentaryStats {
-      syncCommentaryDay();
+      const currentMs = now();
+      syncUsageDay();
+      pruneWindow(totalTimestampsMs, currentMs);
       return {
         dailyLimit: dailyCommentaryLimit,
         callsToday: commentaryCallsToday,
-        utcDay: commentaryDay,
-        cooldownRemainingMs: Math.max(0, commentaryCooldownUntilMs - now()),
+        utcDay: usageDay,
+        cooldownRemainingMs: Math.max(0, commentaryCooldownUntilMs - currentMs),
+        totalCallsToday,
+        totalDailyLimit: dailyLimit,
+        rpmCalls: totalTimestampsMs.length,
+        rpmLimit,
       };
     },
 
     async generateCommentary(
       ball: BallCommentaryFact,
     ): Promise<CommentaryGenerationResult> {
-      // Moderation, Ask, cooldown, and daily commentary limit guardrails apply before calling the LLM.
+      // Moderation, Ask, RPM, daily reserve, and cooldown apply before calling the LLM.
       if (!canCallCommentary() || !provider) {
         return { text: buildTemplateCommentary(ball), source: 'fallback' };
       }
 
-      commentaryCallsToday++;
+      recordCall(true);
       try {
         const raw = await provider.generateJson({
           systemPrompt: COMMENTARY_SYSTEM_PROMPT,
@@ -331,7 +418,7 @@ export function createLlmAdapter(deps: {
         }));
       }
 
-      commentaryCallsToday++;
+      recordCall(true);
       try {
         const raw = await provider.generateJson({
           systemPrompt: BATCH_COMMENTARY_SYSTEM_PROMPT,
@@ -377,11 +464,12 @@ export function createLlmAdapter(deps: {
     },
 
     async classifyAsk(question: string): Promise<AskClassificationResult> {
-      if (!provider) {
+      if (!canCallPriority() || !provider) {
         return { intent: classifyAskFallback(question), source: 'fallback' };
       }
 
       activePriorityCalls++;
+      recordCall(false);
       try {
         const raw = await provider.generateJson({
           systemPrompt: ASK_SYSTEM_PROMPT,

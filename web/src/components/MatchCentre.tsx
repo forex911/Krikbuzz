@@ -24,6 +24,7 @@ import {
   attachCommentaryToMap,
   buildLiveAnnouncement,
   computeInitialSince,
+  computeResumeReplayPlan,
   isSameOpenOver,
   mergeBallIntoMap,
   resolvePredictNoticeText,
@@ -318,8 +319,50 @@ export function MatchCentre() {
           onStatusChange: (nextStatus) => {
             if (active) setConnectionStatus(nextStatus);
           },
+          prepareReconnect: async () => {
+            try {
+              const updated = await fetchDemoMatch();
+              if (!active) {
+                return { sinceSeq: highestSeqRef.current };
+              }
+              setMatch(updated);
+              const prevOpen = openOverStateRef.current;
+              const nextOpen = advanceOpenOverFromMatch(
+                prevOpen,
+                updated.lastSeq,
+                updated.openOver,
+              );
+              openOverStateRef.current = nextOpen;
+              setOpenOverState(nextOpen);
+              if (!prevOpen || !isSameOpenOver(prevOpen.openOver, nextOpen.openOver)) {
+                setPredictNotice((prev) =>
+                  prev?.forOver && !isSameOpenOver(prev.forOver, nextOpen.openOver)
+                    ? null
+                    : prev,
+                );
+              }
+
+              const plan = computeResumeReplayPlan(
+                highestSeqRef.current,
+                updated.lastSeq,
+              );
+              if (plan.isLargeJump) {
+                highestSeqRef.current = plan.sinceSeq;
+                seenSeqsRef.current.clear();
+                frozenCutoffRef.current = null;
+                setFrozenCutoffSeq(null);
+                setPendingNewCount(0);
+                setBallsBySeq(() => new Map());
+              }
+              return {
+                sinceSeq: plan.sinceSeq,
+                targetLastSeq: plan.targetLastSeq,
+              };
+            } catch {
+              return { sinceSeq: highestSeqRef.current };
+            }
+          },
           onReconnectAttempt: () => {
-            void refreshMatchState();
             void refreshChatState();
             void refreshLeaderboardState();
           },
@@ -376,10 +419,16 @@ export function MatchCentre() {
               }
 
               const prevOver = lastOverMarkerRef.current;
-              const overOrInningsChanged =
+              const completedOverEnded =
+                message.extraType === null &&
+                message.score.overs.endsWith('.0') &&
+                message.score.overs !== '0.0';
+              const inningsChanged =
+                prevOver !== null && prevOver.innings !== message.innings;
+              const skippedOverEnd =
                 prevOver !== null &&
-                (prevOver.innings !== message.innings ||
-                  prevOver.over !== message.over);
+                prevOver.innings === message.innings &&
+                message.over > prevOver.over + 1;
               const inningsEnded =
                 message.wicket && message.score.wickets >= 10;
               lastOverMarkerRef.current = {
@@ -389,9 +438,7 @@ export function MatchCentre() {
 
               if (
                 !meta.isReplay &&
-                (overOrInningsChanged ||
-                  inningsEnded ||
-                  message.score.overs.endsWith('.0'))
+                (completedOverEnded || inningsChanged || skippedOverEnd || inningsEnded)
               ) {
                 void refreshMatchState();
               }

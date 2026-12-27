@@ -291,4 +291,88 @@ describe('cricket engine, serializer, ?since= schema, and simulator loop', () =>
     expect(calls).toBeGreaterThanOrEqual(2);
     expect(errors).toHaveLength(1);
   });
+
+  it('pauses simulator when idle, stops timers, supports idleTimeoutMs=0, and resumes promptly on activity', async () => {
+    let nowMs = 1_000_000;
+    let clientsConnected = false;
+    let bowlCalls = 0;
+    let pausedEvents = 0;
+    let resumedEvents = 0;
+
+    const loop = createSimulatorLoop({
+      intervalMs: 25,
+      idleTimeoutMs: 60,
+      now: () => nowMs,
+      hasActiveClients: () => clientsConnected,
+      onPause: () => {
+        pausedEvents++;
+      },
+      onResume: () => {
+        resumedEvents++;
+      },
+      bowlNextBall: async () => {
+        bowlCalls++;
+      },
+    });
+
+    // Startup bowls during the first idleTimeoutMs window
+    loop.start();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(bowlCalls).toBeGreaterThanOrEqual(1);
+    expect(loop.isPaused()).toBe(false);
+
+    // Advance past idleTimeoutMs with no WS clients or match requests -> pauses and stops bowling
+    nowMs += 70;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(loop.isPaused()).toBe(true);
+    expect(pausedEvents).toBe(1);
+    const pausedCount = bowlCalls;
+
+    await new Promise((r) => setTimeout(r, 80));
+    expect(bowlCalls).toBe(pausedCount);
+
+    // Activity resumes immediately with a new ball arriving well under 3 s
+    const resumeStartedAt = Date.now();
+    clientsConnected = true;
+    loop.notifyActivity();
+    expect(loop.isPaused()).toBe(false);
+    expect(resumedEvents).toBe(1);
+
+    await new Promise((r) => setTimeout(r, 40));
+    const elapsedMs = Date.now() - resumeStartedAt;
+    expect(bowlCalls).toBeGreaterThan(pausedCount);
+    expect(elapsedMs).toBeLessThan(3_000);
+
+    // While WS client stays connected past idle window, simulator keeps bowling
+    nowMs += 120;
+    const midSessionCount = bowlCalls;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(bowlCalls).toBeGreaterThan(midSessionCount);
+    expect(loop.isPaused()).toBe(false);
+
+    // When WS disconnects and idle window expired, pauses again
+    clientsConnected = false;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(loop.isPaused()).toBe(true);
+    await loop.stop();
+
+    // idleTimeoutMs = 0 never pauses even with zero clients
+    let neverPauseCalls = 0;
+    let fakeTime = 1_000;
+    const neverPauseLoop = createSimulatorLoop({
+      intervalMs: 15,
+      idleTimeoutMs: 0,
+      now: () => fakeTime,
+      hasActiveClients: () => false,
+      bowlNextBall: async () => {
+        neverPauseCalls++;
+        fakeTime += 10_000;
+      },
+    });
+    neverPauseLoop.start();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(neverPauseCalls).toBeGreaterThanOrEqual(2);
+    expect(neverPauseLoop.isPaused()).toBe(false);
+    await neverPauseLoop.stop();
+  });
 });

@@ -65,6 +65,20 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
+    SIMULATOR_IDLE_MINUTES: z.coerce
+      .number({
+        invalid_type_error: 'SIMULATOR_IDLE_MINUTES must be a valid integer',
+      })
+      .int('SIMULATOR_IDLE_MINUTES must be an integer')
+      .min(0, 'SIMULATOR_IDLE_MINUTES must be at least 0')
+      .default(10),
+    BALL_RETENTION: z.coerce
+      .number({
+        invalid_type_error: 'BALL_RETENTION must be a valid integer',
+      })
+      .int('BALL_RETENTION must be an integer')
+      .min(0, 'BALL_RETENTION must be at least 0')
+      .default(20_000),
     LLM_PROVIDER: z.enum(['gemini', 'groq']).default('gemini'),
     LLM_MODEL: z
       .string()
@@ -80,6 +94,27 @@ const envSchema = z
         const trimmed = value?.trim();
         return trimmed && trimmed.length > 0 ? trimmed : undefined;
       }),
+    LLM_RPM_LIMIT: z.coerce
+      .number({
+        invalid_type_error: 'LLM_RPM_LIMIT must be a valid integer',
+      })
+      .int('LLM_RPM_LIMIT must be an integer')
+      .min(0, 'LLM_RPM_LIMIT must be at least 0')
+      .default(10),
+    LLM_DAILY_LIMIT: z.coerce
+      .number({
+        invalid_type_error: 'LLM_DAILY_LIMIT must be a valid integer',
+      })
+      .int('LLM_DAILY_LIMIT must be an integer')
+      .min(0, 'LLM_DAILY_LIMIT must be at least 0')
+      .default(400),
+    LLM_COMMENTARY_RPM_LIMIT: z.coerce
+      .number({
+        invalid_type_error: 'LLM_COMMENTARY_RPM_LIMIT must be a valid integer',
+      })
+      .int('LLM_COMMENTARY_RPM_LIMIT must be an integer')
+      .min(0, 'LLM_COMMENTARY_RPM_LIMIT must be at least 0')
+      .default(4),
     LLM_DAILY_COMMENTARY_LIMIT: z.coerce
       .number({
         invalid_type_error: 'LLM_DAILY_COMMENTARY_LIMIT must be a valid integer',
@@ -96,9 +131,14 @@ const envSchema = z
     ADMIN_EMAIL: data.ADMIN_EMAIL,
     ADMIN_PASSWORD: data.ADMIN_PASSWORD,
     SIMULATOR_ENABLED: data.SIMULATOR_ENABLED,
+    SIMULATOR_IDLE_MINUTES: data.SIMULATOR_IDLE_MINUTES,
+    BALL_RETENTION: data.BALL_RETENTION,
     LLM_PROVIDER: data.LLM_PROVIDER,
     LLM_MODEL: data.LLM_MODEL ?? DEFAULT_LLM_MODELS[data.LLM_PROVIDER],
     LLM_API_KEY: data.LLM_API_KEY,
+    LLM_RPM_LIMIT: data.LLM_RPM_LIMIT,
+    LLM_DAILY_LIMIT: data.LLM_DAILY_LIMIT,
+    LLM_COMMENTARY_RPM_LIMIT: data.LLM_COMMENTARY_RPM_LIMIT,
     LLM_DAILY_COMMENTARY_LIMIT: data.LLM_DAILY_COMMENTARY_LIMIT,
   }));
 

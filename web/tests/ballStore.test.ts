@@ -1,15 +1,21 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   attachCommentaryToMap,
   buildLiveAnnouncement,
   computeInitialSince,
+  computeResumeReplayPlan,
   MAX_BALLS_IN_MEMORY,
   mergeBallIntoMap,
   toBallsNewestFirst,
 } from '@/lib/ballStore';
 import { getThisOverBalls } from '@/lib/format';
 import type { BallMessage } from '@/lib/types';
-import { buildMatchWsUrl, calculateBackoffDelayMs } from '@/lib/ws';
+import {
+  buildMatchWsUrl,
+  calculateBackoffDelayMs,
+  connectMatchSocket,
+  TAB_HIDDEN_DISCONNECT_MS,
+} from '@/lib/ws';
 
 function makeBall(seq: number, overrides?: Partial<BallMessage>): BallMessage {
   return {
@@ -100,5 +106,172 @@ describe('ballStore and WebSocket reconnect helpers', () => {
       }),
     );
     expect(line).toBe('0.5 M. Starc to V. Kohli, Four runs. Score 25 for 1.');
+  });
+
+  it('computes safe reconnect replay plan and avoids full history replay on large jumps', () => {
+    // Small gap (< 60): resumes cleanly from client highest seq with no jump reset
+    expect(computeResumeReplayPlan(100, 118)).toEqual({
+      sinceSeq: 100,
+      targetLastSeq: 118,
+      isLargeJump: false,
+    });
+
+    // Long absence (> 60 behind): jumps forward to max(0, lastSeq - 60)
+    expect(computeResumeReplayPlan(50, 5000)).toEqual({
+      sinceSeq: 4940,
+      targetLastSeq: 5000,
+      isLargeJump: true,
+    });
+  });
+
+  describe('2-minute hidden-tab WebSocket lifecycle', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('keeps WS open if returned before 2 min, closes after 2 min hidden, and reconnects with fresh seq & refetches on return', async () => {
+      vi.useFakeTimers();
+
+      type Listener = () => void;
+      const docListeners = new Map<string, Set<Listener>>();
+      let visibilityState: 'visible' | 'hidden' = 'visible';
+
+      const fakeDoc = {
+        get visibilityState() {
+          return visibilityState;
+        },
+        addEventListener(event: string, fn: Listener) {
+          if (!docListeners.has(event)) docListeners.set(event, new Set());
+          docListeners.get(event)?.add(fn);
+        },
+        removeEventListener(event: string, fn: Listener) {
+          docListeners.get(event)?.delete(fn);
+        },
+      };
+
+      const winListeners = new Map<string, Set<Listener>>();
+      const fakeWin = {
+        addEventListener(event: string, fn: Listener) {
+          if (!winListeners.has(event)) winListeners.set(event, new Set());
+          winListeners.get(event)?.add(fn);
+        },
+        removeEventListener(event: string, fn: Listener) {
+          winListeners.get(event)?.delete(fn);
+        },
+      };
+
+      interface FakeWs {
+        url: string;
+        closed: boolean;
+        onopen: (() => void) | null;
+        onmessage: ((e: { data: string }) => void) | null;
+        onerror: (() => void) | null;
+        onclose: (() => void) | null;
+        close: () => void;
+      }
+
+      const sockets: FakeWs[] = [];
+      class MockWebSocket {
+        readonly url: string;
+        closed = false;
+        onopen: (() => void) | null = null;
+        onmessage: ((e: { data: string }) => void) | null = null;
+        onerror: (() => void) | null = null;
+        onclose: (() => void) | null = null;
+
+        constructor(url: string) {
+          this.url = url;
+          sockets.push(this);
+        }
+
+        close(): void {
+          if (this.closed) return;
+          this.closed = true;
+          this.onclose?.();
+        }
+      }
+
+      vi.stubGlobal('document', fakeDoc);
+      vi.stubGlobal('window', fakeWin);
+      vi.stubGlobal('WebSocket', MockWebSocket);
+
+      let clientHighestSeq = 100;
+      let serverLastSeq = 112;
+      let prepareCalls = 0;
+      let refetchCalls = 0;
+      const statuses: string[] = [];
+
+      const setVisibility = (next: 'visible' | 'hidden') => {
+        visibilityState = next;
+        for (const fn of docListeners.get('visibilitychange') ?? []) {
+          fn();
+        }
+      };
+
+      const controller = connectMatchSocket({
+        matchId: 'demo',
+        initialLastSeq: 100,
+        getHighestSeq: () => clientHighestSeq,
+        onStatusChange: (s) => statuses.push(s),
+        onMessage: () => undefined,
+        prepareReconnect: async () => {
+          prepareCalls++;
+          const plan = computeResumeReplayPlan(clientHighestSeq, serverLastSeq);
+          if (plan.isLargeJump) {
+            clientHighestSeq = plan.sinceSeq;
+          }
+          return { sinceSeq: plan.sinceSeq, targetLastSeq: plan.targetLastSeq };
+        },
+        onReconnectAttempt: () => {
+          refetchCalls++;
+        },
+      });
+
+      expect(sockets).toHaveLength(1);
+      sockets[0]?.onopen?.();
+      expect(statuses[statuses.length - 1]).toBe('live');
+
+      // 1. Hide tab for 60s (< 2 min) and return: WS must stay connected!
+      setVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(sockets[0]?.closed).toBe(false);
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(TAB_HIDDEN_DISCONNECT_MS);
+      expect(sockets).toHaveLength(1);
+      expect(sockets[0]?.closed).toBe(false);
+
+      // 2. Hide tab for full 2 min -> closes WS cleanly and does NOT reconnect while hidden
+      setVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(TAB_HIDDEN_DISCONNECT_MS);
+      expect(sockets[0]?.closed).toBe(true);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(sockets).toHaveLength(1);
+
+      // 3. Return to visible when only 12 balls elapsed -> reconnects with since = highestSeq (100) + refetches
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(prepareCalls).toBe(1);
+      expect(refetchCalls).toBe(1);
+      expect(sockets).toHaveLength(2);
+      expect(sockets[1]?.url).toContain('since=100');
+      sockets[1]?.onopen?.();
+
+      // 4. Hide again for 2 min, jump server ahead by 4,000 balls -> skips to max(0, lastSeq - 60)
+      clientHighestSeq = 112;
+      serverLastSeq = 4112;
+      setVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(TAB_HIDDEN_DISCONNECT_MS);
+      expect(sockets[1]?.closed).toBe(true);
+
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(prepareCalls).toBe(2);
+      expect(refetchCalls).toBe(2);
+      expect(sockets).toHaveLength(3);
+      expect(sockets[2]?.url).toContain('since=4052');
+
+      controller.close();
+    });
   });
 });

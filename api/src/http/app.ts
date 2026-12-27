@@ -26,6 +26,7 @@ export interface AppDependencies {
   chatService: ChatService;
   aiService: AiService;
   chatRateLimit?: RequestHandler;
+  onMatchActivity?: (matchId?: string) => void;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -49,6 +50,11 @@ export function createApp(deps: AppDependencies): Express {
   );
   app.use(express.json());
 
+  // DB-free liveness probe for Render health checks and keep-warm pingers.
+  app.get('/api/live', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
   app.get('/api/health', async (_req, res, next) => {
     try {
       await deps.checkDbHealth();
@@ -59,6 +65,20 @@ export function createApp(deps: AppDependencies): Express {
   });
 
   app.use('/api/auth', createAuthRouter({ db: deps.db, jwtSecret: deps.jwtSecret }));
+
+  if (deps.onMatchActivity) {
+    const recordActivity = deps.onMatchActivity;
+    app.use('/api/matches', (req, _res, next) => {
+      if (req.method !== 'OPTIONS' && req.method !== 'HEAD') {
+        const trimmedPath = req.path.replace(/^\/+|\/+$/g, '');
+        const firstSegment =
+          trimmedPath.length > 0 ? trimmedPath.split('/')[0] : undefined;
+        recordActivity(firstSegment);
+      }
+      next();
+    });
+  }
+
   app.use('/api/matches', createMatchesRouter({ db: deps.db }));
   app.use(
     '/api/matches',

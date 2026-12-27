@@ -163,6 +163,22 @@ export async function findMatchWithLatestBall(
   return row ? mapJoinRow(row) : null;
 }
 
+export interface MatchMeta {
+  id: string;
+  lastSeq: number;
+}
+
+export async function getMatchMeta(
+  db: MatchesDb,
+  matchId: string,
+): Promise<MatchMeta | null> {
+  const result = await db.query<MatchMeta>(
+    'SELECT id, last_seq AS "lastSeq" FROM matches WHERE id = $1 LIMIT 1',
+    [matchId],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function matchExists(
   db: MatchesDb,
   matchId: string,

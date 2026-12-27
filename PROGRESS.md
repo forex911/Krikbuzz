@@ -1,7 +1,7 @@
 # PROGRESS.md: Krikbuzz Live (Backend)
 
 ## Current Status
-- **Active Module:** Module 8 (`08-ui`) Bright Sports UI redesign complete on branch `ui-bright`; live deploy verification pending
+- **Active Module:** Free-tier limits hardening (`Render`, `Neon`, `Vercel`, `Gemini/Groq`) complete on branch `ui-bright`; live deploy verification pending
 - **Scope:** Full-stack (`api/` untouched across `ui-bright`, `web/` redesigned visually only). `design-taste-frontend` (`taste-skill`) installed in `.agents/skills/taste-skill` (untracked).
 
 ## Completed Modules
@@ -134,9 +134,21 @@
     - Verified `npm run migrate`, `npm run lint`, `npm test` (`85 passed` across `17` files), `npm run build`, and a 1-minute live Groq (`openai/gpt-oss-20b`) run (`2` idle pre-WS template balls with `0` LLM calls, followed by consecutive 6-ball batches with `llm=6 template=0` and `0` `429` errors). Documented design & limits in [README.md](file:///d:/projects/Krikbuzz%20Live/README.md) and [WALKTHROUGH.md](file:///d:/projects/Krikbuzz%20Live/WALKTHROUGH.md).
     - **Commentary player grounding & pending feed polish:** Enforced explicit `bowler` / `batter` fields and `"bowler to batter"` validation in [adapter.ts](file:///d:/projects/Krikbuzz%20Live/api/src/llm/adapter.ts) & [fallbacks.ts](file:///d:/projects/Krikbuzz%20Live/api/src/llm/fallbacks.ts) (`hasUnexpectedOrReversedPlayerNames`, rejecting reversed `batter to bowler` lines and players not on that ball via `KNOWN_MATCH_PLAYERS` from [engine.ts](file:///d:/projects/Krikbuzz%20Live/api/src/simulator/engine.ts)); updated [format.ts](file:///d:/projects/Krikbuzz%20Live/web/src/lib/format.ts) & [BallFeed.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/BallFeed.tsx) to show `"<bowler> to <batter> · <outcome>"` (`1 run`, `wide`, `no-ball`, `wicket`, `four`, `six`) while pending and swap in the AI line inside one fixed-`min-h-[2.75rem]` slot without repeating names or re-announcing to screen readers. Verified all `87` `api/` tests and `27` `web/` tests + `lint` + `build` clean, then stopped local servers.
 
+### Free-Tier Deployment Limits Hardening (Render, Neon, Vercel, Gemini/Groq)
+- **What was built (`api/` + `web/`):**
+  - **Idle pause & zero-DB `/api/live`:** Added `SIMULATOR_IDLE_MINUTES` (default `10`; `0` = never pause) in [env.ts](file:///d:/projects/Krikbuzz%20Live/api/src/config/env.ts) / [loop.ts](file:///d:/projects/Krikbuzz%20Live/api/src/simulator/loop.ts), DB-free `GET /api/live` in [app.ts](file:///d:/projects/Krikbuzz%20Live/api/src/http/app.ts) (health checks never extend idle), idle-gated WebSocket `heartbeat` timers in [hub.ts](file:///d:/projects/Krikbuzz%20Live/api/src/realtime/hub.ts) (`rooms.size === 0` clears interval), and `min: 0` / `idleTimeoutMillis: 10_000` / `connectionTimeoutMillis: 10_000` in [pool.ts](file:///d:/projects/Krikbuzz%20Live/api/src/db/pool.ts).
+  - **Batched storage pruning & index:** Added migration [006_add_balls_innings_idx.sql](file:///d:/projects/Krikbuzz%20Live/api/migrations/006_add_balls_innings_idx.sql) (`balls_match_innings_seq_idx`), `BALL_RETENTION` (default `20000`), and async batch pruning (`pruneOldBallsInBatches` in [balls.repository.ts](file:///d:/projects/Krikbuzz%20Live/api/src/modules/balls/balls.repository.ts) / [balls.service.ts](file:///d:/projects/Krikbuzz%20Live/api/src/modules/balls/balls.service.ts)) that preserves current innings, `matches.last_seq`, predictions, and leaderboard points, logs failures without blocking bowling, and keeps `/balls?since=` scoped to retained balls.
+  - **AI RPM & daily quota reserve:** Added `LLM_RPM_LIMIT`, `LLM_DAILY_LIMIT`, `LLM_COMMENTARY_RPM_LIMIT`, and reserve logic in [adapter.ts](file:///d:/projects/Krikbuzz%20Live/api/src/llm/adapter.ts) so commentary falls back to templates once commentary budget or reserved headroom for Moderation & Ask is reached.
+  - **Bandwidth & client tab idle:** Skipped DB `balls` queries in [balls.service.ts](file:///d:/projects/Krikbuzz%20Live/api/src/modules/balls/balls.service.ts) and [hub.ts](file:///d:/projects/Krikbuzz%20Live/api/src/realtime/hub.ts) when `since >= matches.last_seq`, deduplicated over-end `/api/matches/demo` polling in [MatchCentre.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/MatchCentre.tsx), and closed WebSockets after 2 minutes hidden in [ws.ts](file:///d:/projects/Krikbuzz%20Live/web/src/lib/ws.ts) with `computeResumeReplayPlan` ([ballStore.ts](file:///d:/projects/Krikbuzz%20Live/web/src/lib/ballStore.ts)) using `max(highestSeq, max(0, lastSeq - 60))` + refetches on return.
+- **Local verification:**
+  - `api/`: `npm run migrate` (`006_add_balls_innings_idx.sql`), `npm run lint`, `npm test` (`99 passed` across 18 test files), `npm run build` (clean).
+  - `web/`: `npm run lint`, `npm test` (`29 passed` across 5 test files), `npx tsc --noEmit`, `npm run build` (clean).
+  - Live `SIMULATOR_IDLE_MINUTES=1` proof against local Postgres: bowled at boot (`seq 17925 -> 17948`), paused cleanly at ~60 s, closed idle PG pool connections (`otherConnections: 0`), served 5x `/api/live` (`200`) + `/api/health` (`200`) with `deltaLastSeq = 0` & `deltaInserts = 0`, and resumed in **`31 ms`** on WS connect with `seq = 17949` (`0` gaps). Note: hosted Neon cold-start wake delay (`<= 3 s` budget) depends on Neon region wake latency and remains to be timed after deploy.
+
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
-  - Confirm hosted API health URL (`GET https://<render-service>.onrender.com/api/health`) returns `200 {"status":"ok"}` against Neon Postgres.
+  - Set Render Health Check Path to `GET /api/live`, verify `200 {"status":"ok"}`, and verify `GET https://<render-service>.onrender.com/api/health` returns `200 {"status":"ok"}` against Neon Postgres.
+  - Time the first ball after Render + Neon wake from idle/suspend (verify `<= 3 s` against live Neon; record real delay).
 - **Module 2 (`02-auth`):**
   - Confirm `POST https://<render-service>.onrender.com/api/auth/signup` creates a `fan` user and returns a valid token.
   - Confirm `POST https://<render-service>.onrender.com/api/auth/login` succeeds for both the new fan user and the seeded admin account from Render env.

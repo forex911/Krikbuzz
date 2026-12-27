@@ -223,3 +223,91 @@ export async function setBallCommentaryOnce(
   );
   return result.rows.length > 0;
 }
+
+export const DEFAULT_PRUNE_BATCH_SIZE = 500;
+export const DEFAULT_MAX_PRUNE_BATCHES = 20;
+
+export async function pruneOldBallsInBatches(
+  db: BallsQueryable,
+  input: {
+    matchId: string;
+    retention: number;
+    batchSize?: number;
+    maxBatches?: number;
+  },
+): Promise<number> {
+  const retention = Math.floor(input.retention);
+  if (retention <= 0) {
+    return 0;
+  }
+
+  const batchSize = Math.max(
+    1,
+    Math.floor(input.batchSize ?? DEFAULT_PRUNE_BATCH_SIZE),
+  );
+  const maxBatches = Math.max(
+    1,
+    Math.floor(input.maxBatches ?? DEFAULT_MAX_PRUNE_BATCHES),
+  );
+
+  const latestInningsResult = await db.query<{ innings: number }>(
+    `
+    SELECT innings
+    FROM balls
+    WHERE match_id = $1
+    ORDER BY seq DESC
+    LIMIT 1
+    `,
+    [input.matchId],
+  );
+  const currentInnings = latestInningsResult.rows[0]?.innings;
+  if (currentInnings === undefined || currentInnings <= 1) {
+    return 0;
+  }
+
+  const cutoffResult = await db.query<{ seq: number }>(
+    `
+    SELECT seq
+    FROM balls
+    WHERE match_id = $1
+    ORDER BY seq DESC
+    OFFSET $2
+    LIMIT 1
+    `,
+    [input.matchId, retention - 1],
+  );
+  const cutoffSeq = cutoffResult.rows[0]?.seq;
+  if (cutoffSeq === undefined) {
+    return 0;
+  }
+
+  let totalDeleted = 0;
+  for (let i = 0; i < maxBatches; i++) {
+    const deletedResult = await db.query<{ seq: number }>(
+      `
+      WITH target AS (
+        SELECT seq
+        FROM balls
+        WHERE match_id = $1
+          AND seq < $2
+          AND innings < $3
+        ORDER BY seq ASC
+        LIMIT $4
+      )
+      DELETE FROM balls b
+      USING target t
+      WHERE b.match_id = $1
+        AND b.seq = t.seq
+      RETURNING b.seq
+      `,
+      [input.matchId, cutoffSeq, currentInnings, batchSize],
+    );
+    const deleted = deletedResult.rows.length;
+    totalDeleted += deleted;
+    if (deleted < batchSize) {
+      break;
+    }
+  }
+
+  return totalDeleted;
+}

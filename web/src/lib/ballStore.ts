@@ -12,6 +12,33 @@ export function computeInitialSince(lastSeq: number): number {
   return Math.floor(lastSeq) - INITIAL_REPLAY_WINDOW;
 }
 
+export interface ResumeReplayPlan {
+  sinceSeq: number;
+  targetLastSeq: number;
+  isLargeJump: boolean;
+}
+
+export function computeResumeReplayPlan(
+  clientHighestSeq: number,
+  serverLastSeq: number,
+  windowSize: number = INITIAL_REPLAY_WINDOW,
+): ResumeReplayPlan {
+  const safeHighest = Number.isFinite(clientHighestSeq)
+    ? Math.max(0, Math.floor(clientHighestSeq))
+    : 0;
+  const safeServerLast = Number.isFinite(serverLastSeq)
+    ? Math.max(0, Math.floor(serverLastSeq))
+    : 0;
+  const windowStart = Math.max(0, safeServerLast - Math.max(1, windowSize));
+  const isLargeJump = windowStart > safeHighest;
+
+  return {
+    sinceSeq: isLargeJump ? windowStart : safeHighest,
+    targetLastSeq: safeServerLast,
+    isLargeJump,
+  };
+}
+
 export function mergeBallIntoMap(
   current: ReadonlyMap<number, BallMessage>,
   incoming: BallMessage,

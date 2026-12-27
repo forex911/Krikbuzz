@@ -2,7 +2,11 @@ import type { Server } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { getBallsSinceBatch, type BallsQueryable } from '../modules/balls/balls.repository.js';
-import { matchExists, type MatchesDb } from '../modules/matches/matches.repository.js';
+import {
+  getMatchMeta,
+  type MatchesDb,
+  type MatchMeta,
+} from '../modules/matches/matches.repository.js';
 import {
   RealtimeConnection,
   type HubMessage,
@@ -42,6 +46,7 @@ const wsQuerySchema = z.object({
 export interface RealtimeHub {
   broadcast(matchId: string, message: HubMessage): void;
   getClientCount(matchId?: string): number;
+  isHeartbeatActive(): boolean;
   close(): Promise<void>;
 }
 
@@ -53,7 +58,9 @@ export interface CreateRealtimeHubDeps {
   maxReplayQueueItems?: number;
   replayBatchSize?: number;
   checkMatchExists?: (matchId: string) => Promise<boolean>;
+  fetchMatchMeta?: (matchId: string) => Promise<MatchMeta | null>;
   fetchReplayBatch?: FetchReplayBatch;
+  onMatchClientConnect?: (matchId: string) => void;
 }
 
 export function parseWsConnectQuery(
@@ -77,12 +84,40 @@ export function parseWsConnectQuery(
 export function createRealtimeHub(deps: CreateRealtimeHubDeps): RealtimeHub {
   const wss = new WebSocketServer({ server: deps.server, path: '/ws' });
   const rooms = new Map<string, Set<RealtimeConnection>>();
-  const checkExists = deps.checkMatchExists ?? ((id) => matchExists(deps.db, id));
+  const fetchMeta =
+    deps.fetchMatchMeta ?? ((id) => getMatchMeta(deps.db, id));
   const fetchBatch =
     deps.fetchReplayBatch ??
     ((id, afterSeq, limit) => getBallsSinceBatch(deps.db, id, afterSeq, limit));
   const heartbeatIntervalMs =
     deps.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+  let heartbeat: NodeJS.Timeout | null = null;
+
+  const stopHeartbeatIfEmpty = (): void => {
+    if (rooms.size === 0 && heartbeat !== null) {
+      clearInterval(heartbeat);
+      heartbeat = null;
+    }
+  };
+
+  const startHeartbeatIfNeeded = (): void => {
+    if (heartbeat !== null || rooms.size === 0) {
+      return;
+    }
+    heartbeat = setInterval(() => {
+      for (const room of rooms.values()) {
+        for (const conn of [...room]) {
+          if (!conn.isAlive()) {
+            conn.terminate();
+            continue;
+          }
+          conn.markForPing();
+          conn.pingIfOpen();
+        }
+      }
+    }, heartbeatIntervalMs);
+    heartbeat.unref();
+  };
 
   const removeFromRoom = (matchId: string, conn: RealtimeConnection): void => {
     const room = rooms.get(matchId);
@@ -92,6 +127,7 @@ export function createRealtimeHub(deps: CreateRealtimeHubDeps): RealtimeHub {
     room.delete(conn);
     if (room.size === 0) {
       rooms.delete(matchId);
+      stopHeartbeatIfEmpty();
     }
   };
 
@@ -122,6 +158,8 @@ export function createRealtimeHub(deps: CreateRealtimeHubDeps): RealtimeHub {
       onRemove: () => removeFromRoom(matchId, conn),
     });
     room.add(conn);
+    startHeartbeatIfNeeded();
+    deps.onMatchClientConnect?.(matchId);
 
     ws.on('pong', () => {
       conn.markAlive();
@@ -138,21 +176,36 @@ export function createRealtimeHub(deps: CreateRealtimeHubDeps): RealtimeHub {
 
     void (async () => {
       try {
-        const exists = await checkExists(matchId);
-        if (!exists) {
-          conn.closeWithCode(1008, 'Unknown match');
-          return;
+        let shouldReplay = true;
+        if (deps.checkMatchExists) {
+          const exists = await deps.checkMatchExists(matchId);
+          if (!exists) {
+            conn.closeWithCode(1008, 'Unknown match');
+            return;
+          }
+        } else {
+          const meta = await fetchMeta(matchId);
+          if (!meta) {
+            conn.closeWithCode(1008, 'Unknown match');
+            return;
+          }
+          // Skip hitting `balls` when the client is already at or ahead of `lastSeq`.
+          if (since >= meta.lastSeq) {
+            shouldReplay = false;
+          }
         }
 
-        await replayMatchBalls({
-          conn,
-          matchId,
-          sinceSeq: since,
-          ...(deps.replayBatchSize !== undefined
-            ? { batchSize: deps.replayBatchSize }
-            : {}),
-          fetchBatch,
-        });
+        if (shouldReplay) {
+          await replayMatchBalls({
+            conn,
+            matchId,
+            sinceSeq: since,
+            ...(deps.replayBatchSize !== undefined
+              ? { batchSize: deps.replayBatchSize }
+              : {}),
+            fetchBatch,
+          });
+        }
 
         conn.flushBufferAndGoLive();
       } catch (err) {
@@ -163,22 +216,11 @@ export function createRealtimeHub(deps: CreateRealtimeHubDeps): RealtimeHub {
     })();
   });
 
-  const heartbeat = setInterval(() => {
-    for (const room of rooms.values()) {
-      for (const conn of [...room]) {
-        if (!conn.isAlive()) {
-          conn.terminate();
-          continue;
-        }
-        conn.markForPing();
-        conn.pingIfOpen();
-      }
-    }
-  }, heartbeatIntervalMs);
-  heartbeat.unref();
-
   wss.on('close', () => {
-    clearInterval(heartbeat);
+    if (heartbeat !== null) {
+      clearInterval(heartbeat);
+      heartbeat = null;
+    }
   });
 
   return {
@@ -211,8 +253,15 @@ export function createRealtimeHub(deps: CreateRealtimeHubDeps): RealtimeHub {
       return total;
     },
 
+    isHeartbeatActive(): boolean {
+      return heartbeat !== null;
+    },
+
     async close(): Promise<void> {
-      clearInterval(heartbeat);
+      if (heartbeat !== null) {
+        clearInterval(heartbeat);
+        heartbeat = null;
+      }
       for (const room of rooms.values()) {
         for (const conn of [...room]) {
           conn.terminate();

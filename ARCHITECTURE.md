@@ -64,10 +64,11 @@ Serialise each message once per broadcast. Ping every 30 s. Close sockets whose 
 ## 7. API
 | Endpoint | Access | Errors |
 |---|---|---|
-| GET /api/health | public | |
+| GET /api/live | public | (no DB query; for health checks & pingers) |
+| GET /api/health | public | 503 |
 | POST /api/auth/signup, login | public | 400, 401, 409 |
 | GET /api/matches | public | |
-| GET /api/matches/:id/balls?since= | public | 400, 404 |
+| GET /api/matches/:id/balls?since= | public | 400, 404 (retained balls after seq) |
 | POST /api/matches/:id/predictions | token | 400, 401, 404, 409 |
 | GET /api/matches/:id/leaderboard | public | 404 |
 | POST /api/matches/:id/chat | token | 400, 401, 422, 429 |
@@ -93,8 +94,9 @@ Error shape: {"error":{"code","message"}}.
 ## 10. Operations
 - JWT with expiry; bcrypt or argon2 for passwords. CORS limited to the web origin.
 - Rate limit: in-memory sliding window per user.
-- The simulator resumes from the last stored ball and runs in one instance only.
-- Env: DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, WEB_ORIGIN, SIMULATOR_ENABLED.
+- The simulator resumes from the last stored ball, runs in one instance only, and pauses when idle (`SIMULATOR_IDLE_MINUTES`, no active WS clients and no recent `/api/matches` request). Health checks (`/api/live`, `/api/health`) do not count as activity, idle timers stop cleanly, and Postgres pool closes idle connections (`min: 0`, `idleTimeoutMillis: 10s`).
+- Demo ball storage is bounded asynchronously in batches by `BALL_RETENTION` (default `20000`) while keeping the entire current innings and never resetting `last_seq` or deleting predictions/leaderboard points. `/api/matches/:id/balls?since=` and `/ws` replay return retained balls after `since`.
+- Env: DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_RPM_LIMIT, LLM_DAILY_LIMIT, LLM_COMMENTARY_RPM_LIMIT, LLM_DAILY_COMMENTARY_LIMIT, WEB_ORIGIN, SIMULATOR_ENABLED, SIMULATOR_IDLE_MINUTES, BALL_RETENTION.
 
 ## 11. At 100,000 fans
 The single process fails first: open sockets and fan-out bandwidth. Then reconnect storms hit the database. Fix with several hub instances behind a load balancer, Redis pub/sub, one dedicated simulator, a cache of recent balls, shared rate limits and batched chat.

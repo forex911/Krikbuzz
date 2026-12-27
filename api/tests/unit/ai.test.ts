@@ -903,4 +903,68 @@ describe('Module 7 unit: commentary grounding, 429 cooldown + priority, and ask 
     expect(stored.slice(1).every((item) => item.source === 'llm')).toBe(true);
     expect(stored).toHaveLength(7);
   });
+
+  it('enforces per-minute and daily limits while reserving quota for Moderation and Ask', async () => {
+    let nowMs = Date.UTC(2026, 11, 27, 10, 0, 0);
+    let llmCalls = 0;
+
+    // Total limits: 5 RPM, 6 RPD -> reserves 1 RPM and 1 RPD for Moderation/Ask.
+    // Commentary gets up to 2 RPM and leaves reserved headroom intact.
+    const adapter = createLlmAdapter({
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+      apiKey: 'fake-key',
+      rpmLimit: 5,
+      dailyLimit: 6,
+      commentaryRpmLimit: 2,
+      dailyCommentaryLimit: 10,
+      now: () => nowMs,
+      fetchFn: async (_url, init) => {
+        llmCalls++;
+        const body = JSON.parse(String(init?.body)) as {
+          contents: Array<{ parts: Array<{ text: string }> }>;
+        };
+        const payload = body.contents[0]?.parts[0]?.text ?? '';
+        const reply = payload.includes('"message"')
+          ? { allowed: true }
+          : payload.includes('"question"')
+            ? { intent: 'score' }
+            : { text: '1.3 M. Starc to V. Kohli, FOUR driven cleanly!' };
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: JSON.stringify(reply) }] } },
+            ],
+          }),
+          { status: 200 },
+        );
+      },
+    });
+
+    // 2 commentary calls hit commentaryRpmLimit = 2 -> 3rd in same minute uses template
+    expect((await adapter.generateCommentary(sampleBall)).source).toBe('llm');
+    expect((await adapter.generateCommentary(sampleBall)).source).toBe('llm');
+    expect((await adapter.generateCommentary(sampleBall)).source).toBe('fallback');
+    expect(llmCalls).toBe(2);
+
+    // Moderation & Ask STILL use reserved RPM quota in the same minute!
+    expect((await adapter.moderateText('great six')).source).toBe('llm');
+    expect((await adapter.classifyAsk('score?')).source).toBe('llm');
+    expect(llmCalls).toBe(4);
+
+    // Next minute: 4 calls spent today (of 6 total daily, 1 reserved -> cap for commentary is 5).
+    // 5th total call uses LLM commentary, then 6th slot stays reserved for Ask/Moderation!
+    nowMs += 65_000;
+    expect((await adapter.generateCommentary(sampleBall)).source).toBe('llm');
+    expect((await adapter.generateCommentary(sampleBall)).source).toBe('fallback');
+    expect(llmCalls).toBe(5);
+
+    // 6th daily call is still available exclusively for Ask/Moderation
+    expect((await adapter.classifyAsk("what's the score")).source).toBe('llm');
+    expect(llmCalls).toBe(6);
+
+    // Once total hard daily limit (6) is hit, even priority calls safely degrade without extra HTTP requests
+    expect((await adapter.moderateText('hello')).source).toBe('fallback');
+    expect(llmCalls).toBe(6);
+  });
 });

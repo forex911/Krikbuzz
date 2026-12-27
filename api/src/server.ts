@@ -33,15 +33,35 @@ async function startServer(): Promise<void> {
     provider: env.LLM_PROVIDER,
     model: env.LLM_MODEL,
     apiKey: env.LLM_API_KEY,
+    rpmLimit: env.LLM_RPM_LIMIT,
+    dailyLimit: env.LLM_DAILY_LIMIT,
+    commentaryRpmLimit: env.LLM_COMMENTARY_RPM_LIMIT,
     dailyCommentaryLimit: env.LLM_DAILY_COMMENTARY_LIMIT,
   });
 
-  const ballsService = createBallsService({ pool });
+  const ballsService = createBallsService({
+    pool,
+    retentionConfig: {
+      matchId: 'demo',
+      retention: env.BALL_RETENTION,
+    },
+  });
   const predictionsService = createPredictionsService({ pool });
   const chatService = createChatService({ db: pool, llmAdapter });
 
   const server = http.createServer();
-  const hub = createRealtimeHub({ server, db: pool });
+  let simulatorLoop: SimulatorLoop | null = null;
+  const wakeDemoSimulator = (matchId?: string): void => {
+    if (matchId === undefined || matchId === 'demo') {
+      simulatorLoop?.notifyActivity();
+    }
+  };
+
+  const hub = createRealtimeHub({
+    server,
+    db: pool,
+    onMatchClientConnect: (matchId) => wakeDemoSimulator(matchId),
+  });
 
   const aiService = createAiService({
     db: pool,
@@ -64,6 +84,7 @@ async function startServer(): Promise<void> {
     predictionsService,
     chatService,
     aiService,
+    onMatchActivity: wakeDemoSimulator,
   });
   server.on('request', app);
 
@@ -84,10 +105,17 @@ async function startServer(): Promise<void> {
     hub.broadcast(matchId, { type: 'chat', message });
   });
 
-  let simulatorLoop: SimulatorLoop | null = null;
   if (env.SIMULATOR_ENABLED) {
     simulatorLoop = createSimulatorLoop({
       bowlNextBall: (matchId) => ballsService.bowlNextBall(matchId),
+      idleTimeoutMs: env.SIMULATOR_IDLE_MINUTES * 60_000,
+      hasActiveClients: () => hub.getClientCount('demo') > 0,
+      onPause: () => {
+        console.log('Simulator paused for match "demo" (idle)');
+      },
+      onResume: () => {
+        console.log('Simulator resumed for match "demo"');
+      },
     });
     simulatorLoop.start();
   }
@@ -108,6 +136,7 @@ async function startServer(): Promise<void> {
       if (simulatorLoop !== null) {
         await simulatorLoop.stop();
       }
+      await ballsService.drainPrune?.();
       await aiService.drain();
       await hub.close();
       await new Promise<void>((resolve) => {

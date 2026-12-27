@@ -318,12 +318,67 @@ describe('realtime query, buffering, deduplication, slow client, replay, and hea
       stringifySpy.mockRestore();
 
       ws.close();
+      await new Promise((r) => setTimeout(r, 25));
+      // Heartbeat timer stops completely when room empties
+      expect(hub.getClientCount()).toBe(0);
+      expect(hub.isHeartbeatActive()).toBe(false);
     } finally {
       await hub.close();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
       });
       errorSpy.mockRestore();
+    }
+  });
+
+  it('skips DB replay query when client since is already at lastSeq and stops heartbeat when empty', async () => {
+    const server = http.createServer();
+    const replayCalls: number[] = [];
+
+    const hub = createRealtimeHub({
+      server,
+      db: {
+        async query() {
+          return { rows: [] };
+        },
+      },
+      heartbeatIntervalMs: 500,
+      fetchMatchMeta: async (id) => ({ id, lastSeq: 50 }),
+      fetchReplayBatch: async (_id, afterSeq) => {
+        replayCalls.push(afterSeq);
+        return [];
+      },
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', () => resolve());
+    });
+
+    try {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        throw new Error('Expected numeric port');
+      }
+
+      expect(hub.isHeartbeatActive()).toBe(false);
+      const ws = new WebSocket(`ws://127.0.0.1:${address.port}/ws?matchId=demo&since=50`);
+      await new Promise<void>((resolve, reject) => {
+        ws.once('open', () => resolve());
+        ws.once('error', reject);
+      });
+      await new Promise((r) => setTimeout(r, 30));
+
+      expect(hub.isHeartbeatActive()).toBe(true);
+      expect(replayCalls).toEqual([]);
+
+      ws.close();
+      await new Promise((r) => setTimeout(r, 30));
+      expect(hub.isHeartbeatActive()).toBe(false);
+    } finally {
+      await hub.close();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
     }
   });
 });

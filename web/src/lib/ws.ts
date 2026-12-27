@@ -4,6 +4,7 @@ import type { BallMessage, ConnectionStatus, HubMessage } from './types';
 export const WS_BASE_BACKOFF_MS = 500;
 export const WS_MAX_BACKOFF_MS = 10_000;
 export const REPLAY_SETTLE_WINDOW_MS = 350;
+export const TAB_HIDDEN_DISCONNECT_MS = 2 * 60 * 1000;
 
 export function calculateBackoffDelayMs(
   attempt: number,
@@ -25,8 +26,13 @@ export interface ConnectMatchSocketOptions {
   matchId: string;
   initialLastSeq: number;
   getHighestSeq: () => number;
+  hiddenDisconnectMs?: number;
   onStatusChange: (status: ConnectionStatus) => void;
   onMessage: (message: HubMessage, meta: { isReplay: boolean }) => void;
+  prepareReconnect?: () => Promise<{
+    sinceSeq: number;
+    targetLastSeq?: number;
+  } | null | undefined>;
   onReconnectAttempt?: (sinceSeq: number) => void;
 }
 
@@ -37,13 +43,21 @@ export interface MatchSocketController {
 export function connectMatchSocket(
   options: ConnectMatchSocketOptions,
 ): MatchSocketController {
+  const hiddenDisconnectMs = Math.max(
+    0,
+    options.hiddenDisconnectMs ?? TAB_HIDDEN_DISCONNECT_MS,
+  );
   let disposed = false;
+  let pausedHidden = false;
   let socket: WebSocket | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let replaySettleTimer: ReturnType<typeof setTimeout> | null = null;
+  let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
   let hasConnectedOnce = false;
   let inReplayWindow = true;
+  let replayTargetSeq = options.initialLastSeq;
+  let openGeneration = 0;
 
   const clearTimers = (): void => {
     if (reconnectTimer !== null) {
@@ -53,6 +67,13 @@ export function connectMatchSocket(
     if (replaySettleTimer !== null) {
       clearTimeout(replaySettleTimer);
       replaySettleTimer = null;
+    }
+  };
+
+  const clearHiddenTimer = (): void => {
+    if (hiddenTimer !== null) {
+      clearTimeout(hiddenTimer);
+      hiddenTimer = null;
     }
   };
 
@@ -68,14 +89,14 @@ export function connectMatchSocket(
   };
 
   const isBallHistory = (ball: BallMessage): boolean => {
-    if (ball.seq <= options.initialLastSeq) {
+    if (ball.seq <= replayTargetSeq) {
       return true;
     }
     return inReplayWindow;
   };
 
   const scheduleReconnect = (): void => {
-    if (disposed || reconnectTimer !== null) {
+    if (disposed || pausedHidden || reconnectTimer !== null) {
       return;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -92,8 +113,12 @@ export function connectMatchSocket(
     }, delayMs);
   };
 
-  const openSocket = (): void => {
-    if (disposed) {
+  const launchSocketWithSince = (
+    sinceSeq: number,
+    isReconnect: boolean,
+    gen: number,
+  ): void => {
+    if (disposed || pausedHidden || gen !== openGeneration) {
       return;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -101,18 +126,17 @@ export function connectMatchSocket(
       return;
     }
 
-    const sinceSeq = options.getHighestSeq();
-    if (hasConnectedOnce) {
+    if (isReconnect) {
       options.onReconnectAttempt?.(sinceSeq);
     }
-    options.onStatusChange(hasConnectedOnce ? 'reconnecting' : 'connecting');
+    options.onStatusChange(isReconnect ? 'reconnecting' : 'connecting');
 
     const url = buildMatchWsUrl(options.matchId, sinceSeq);
     const ws = new WebSocket(url);
     socket = ws;
 
     ws.onopen = () => {
-      if (disposed || socket !== ws) {
+      if (disposed || pausedHidden || socket !== ws) {
         ws.close();
         return;
       }
@@ -123,7 +147,7 @@ export function connectMatchSocket(
     };
 
     ws.onmessage = (event) => {
-      if (disposed || socket !== ws) {
+      if (disposed || pausedHidden || socket !== ws) {
         return;
       }
       let parsed: unknown;
@@ -155,15 +179,93 @@ export function connectMatchSocket(
       if (socket === ws) {
         socket = null;
       }
-      if (disposed) {
+      if (disposed || pausedHidden) {
         return;
       }
       scheduleReconnect();
     };
   };
 
+  const openSocket = (): void => {
+    if (disposed || pausedHidden) {
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      options.onStatusChange('offline');
+      return;
+    }
+
+    const gen = ++openGeneration;
+    const isReconnect = hasConnectedOnce;
+
+    if (isReconnect && options.prepareReconnect) {
+      options.onStatusChange('reconnecting');
+      void options
+        .prepareReconnect()
+        .then((prep) => {
+          if (prep?.targetLastSeq !== undefined) {
+            replayTargetSeq = Math.max(replayTargetSeq, prep.targetLastSeq);
+          }
+          launchSocketWithSince(
+            prep?.sinceSeq ?? options.getHighestSeq(),
+            true,
+            gen,
+          );
+        })
+        .catch(() => {
+          launchSocketWithSince(options.getHighestSeq(), true, gen);
+        });
+      return;
+    }
+
+    launchSocketWithSince(options.getHighestSeq(), isReconnect, gen);
+  };
+
+  const closeForHiddenTab = (): void => {
+    if (
+      disposed ||
+      pausedHidden ||
+      (typeof document !== 'undefined' && document.visibilityState !== 'hidden')
+    ) {
+      return;
+    }
+    pausedHidden = true;
+    hasConnectedOnce = true;
+    openGeneration++;
+    clearTimers();
+    if (socket) {
+      const closing = socket;
+      socket = null;
+      closing.close();
+    }
+    options.onStatusChange('reconnecting');
+  };
+
+  const handleVisibilityChange = (): void => {
+    if (disposed || typeof document === 'undefined') {
+      return;
+    }
+    if (document.visibilityState === 'hidden') {
+      if (!pausedHidden && hiddenTimer === null && hiddenDisconnectMs > 0) {
+        hiddenTimer = setTimeout(() => {
+          hiddenTimer = null;
+          closeForHiddenTab();
+        }, hiddenDisconnectMs);
+      }
+      return;
+    }
+
+    // Returned to visible tab: cancel pending close or reconnect immediately.
+    clearHiddenTimer();
+    if (pausedHidden) {
+      pausedHidden = false;
+      attempt = 0;
+      openSocket();
+    }
+  };
+
   const handleOnline = (): void => {
-    if (disposed) return;
+    if (disposed || pausedHidden) return;
     if (socket === null) {
       clearTimers();
       attempt = 0;
@@ -175,8 +277,9 @@ export function connectMatchSocket(
     if (disposed) return;
     clearTimers();
     if (socket) {
-      socket.close();
+      const closing = socket;
       socket = null;
+      closing.close();
     }
     options.onStatusChange('offline');
   };
@@ -185,20 +288,29 @@ export function connectMatchSocket(
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
   }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
 
   openSocket();
 
   return {
     close(): void {
       disposed = true;
+      openGeneration++;
       clearTimers();
+      clearHiddenTimer();
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline);
         window.removeEventListener('offline', handleOffline);
       }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       if (socket) {
-        socket.close();
+        const closing = socket;
         socket = null;
+        closing.close();
       }
     },
   };

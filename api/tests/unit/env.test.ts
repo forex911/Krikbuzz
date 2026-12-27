@@ -28,9 +28,14 @@ describe('parseEnv', () => {
       ADMIN_EMAIL: 'admin@krikbuzz.local',
       ADMIN_PASSWORD: 'admin-password-123',
       SIMULATOR_ENABLED: false,
+      SIMULATOR_IDLE_MINUTES: 10,
+      BALL_RETENTION: 20_000,
       LLM_PROVIDER: 'gemini',
       LLM_MODEL: 'gemini-3.5-flash-lite',
       LLM_API_KEY: undefined,
+      LLM_RPM_LIMIT: 10,
+      LLM_DAILY_LIMIT: 400,
+      LLM_COMMENTARY_RPM_LIMIT: 4,
       LLM_DAILY_COMMENTARY_LIMIT: 350,
     });
 
@@ -39,11 +44,21 @@ describe('parseEnv', () => {
       LLM_PROVIDER: 'groq',
       LLM_MODEL: '  ',
       LLM_API_KEY: '  ',
+      SIMULATOR_IDLE_MINUTES: '0',
+      BALL_RETENTION: '5000',
+      LLM_RPM_LIMIT: '15',
+      LLM_DAILY_LIMIT: '100',
+      LLM_COMMENTARY_RPM_LIMIT: '2',
       LLM_DAILY_COMMENTARY_LIMIT: '500',
     });
     expect(groqEnv.LLM_PROVIDER).toBe('groq');
     expect(groqEnv.LLM_MODEL).toBe('openai/gpt-oss-20b');
     expect(groqEnv.LLM_API_KEY).toBeUndefined();
+    expect(groqEnv.SIMULATOR_IDLE_MINUTES).toBe(0);
+    expect(groqEnv.BALL_RETENTION).toBe(5000);
+    expect(groqEnv.LLM_RPM_LIMIT).toBe(15);
+    expect(groqEnv.LLM_DAILY_LIMIT).toBe(100);
+    expect(groqEnv.LLM_COMMENTARY_RPM_LIMIT).toBe(2);
     expect(groqEnv.LLM_DAILY_COMMENTARY_LIMIT).toBe(500);
 
     const customModel = parseEnv({
@@ -112,12 +127,16 @@ describe('parseEnv', () => {
     );
   });
 
-  it.each(['-1', 'abc', '12.5'])(
-    'rejects invalid LLM_DAILY_COMMENTARY_LIMIT value %s',
-    (limit) => {
-      expect(() =>
-        parseEnv({ ...validEnv, LLM_DAILY_COMMENTARY_LIMIT: limit }),
-      ).toThrow(/LLM_DAILY_COMMENTARY_LIMIT/);
-    },
-  );
+  it.each([
+    ['SIMULATOR_IDLE_MINUTES', '-1'],
+    ['BALL_RETENTION', '-5'],
+    ['LLM_RPM_LIMIT', '-1'],
+    ['LLM_DAILY_LIMIT', '-1'],
+    ['LLM_COMMENTARY_RPM_LIMIT', '-1'],
+    ['LLM_DAILY_COMMENTARY_LIMIT', '-1'],
+    ['LLM_DAILY_COMMENTARY_LIMIT', 'abc'],
+    ['LLM_DAILY_COMMENTARY_LIMIT', '12.5'],
+  ])('rejects invalid quota/retention limit %s=%s', (key, val) => {
+    expect(() => parseEnv({ ...validEnv, [key]: val })).toThrow(new RegExp(key));
+  });
 });
