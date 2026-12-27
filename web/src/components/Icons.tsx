@@ -40,6 +40,44 @@ export function ArrowDownIcon({ className = 'h-4 w-4', ...props }: IconProps) {
   );
 }
 
+export function ArrowLeftIcon({ className = 'h-4 w-4', ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <path d="M15.5 10H4.5" />
+      <path d="M9 5.5L4.5 10L9 14.5" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon({ className = 'h-4 w-4', ...props }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+      {...props}
+    >
+      <path d="M4.5 10H15.5" />
+      <path d="M11 5.5L15.5 10L11 14.5" />
+    </svg>
+  );
+}
+
 export function RefreshIcon({ className = 'h-4 w-4', ...props }: IconProps) {
   return (
     <svg

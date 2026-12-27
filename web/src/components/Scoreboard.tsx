@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { getThisOverBalls } from '@/lib/format';
 import type {
@@ -107,11 +108,11 @@ export function Scoreboard({
 
   return (
     <header className="border-b border-[var(--border-default)] bg-[var(--bg-card)]">
-      <div className="px-4 pt-1 pb-1">
-        {/* Row 1: Brand mark & wordmark, live status & top-right Sign in / Sign out */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-            <h1 className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div className="px-2.5 pt-1 pb-1 min-[360px]:px-4">
+        {/* Row 1: Brand mark & wordmark, live status, About link & top-right Sign in / Sign out */}
+        <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+            <h1 className="flex shrink-0 items-center gap-1 sm:gap-2">
               <Image
                 src="/brand/krikbuzz-icon.webp"
                 alt=""
@@ -119,9 +120,9 @@ export function Scoreboard({
                 height={404}
                 priority
                 unoptimized
-                className="h-7 w-7 shrink-0 object-contain sm:h-8 sm:w-8"
+                className="h-6 w-6 shrink-0 object-contain sm:h-8 sm:w-8"
               />
-              <span className="inline-flex shrink-0 items-center rounded-md bg-[var(--text-primary)] px-1.5 py-1 sm:px-2">
+              <span className="inline-flex shrink-0 items-center rounded-md bg-[var(--text-primary)] px-1 py-0.5 min-[360px]:px-1.5 sm:px-2 sm:py-1">
                 <Image
                   src="/brand/krikbuzz-wordmark.webp"
                   alt="Krikbuzz Live"
@@ -129,7 +130,7 @@ export function Scoreboard({
                   height={136}
                   priority
                   unoptimized
-                  className="h-3.5 w-auto object-contain sm:h-4"
+                  className="h-2.5 w-auto object-contain min-[360px]:h-3 sm:h-4"
                 />
               </span>
             </h1>
@@ -139,11 +140,11 @@ export function Scoreboard({
               </span>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <span
               role="status"
               data-testid="connection-status"
-              className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs font-semibold whitespace-nowrap sm:px-2.5 ${statusUi.badgeClass}`}
+              className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-1.5 text-xs font-semibold whitespace-nowrap sm:gap-1.5 sm:px-2.5 ${statusUi.badgeClass}`}
             >
               <span
                 aria-hidden="true"
@@ -151,6 +152,13 @@ export function Scoreboard({
               />
               {statusUi.label}
             </span>
+            <Link
+              href="/about"
+              data-testid="header-about-link"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] px-1.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--text-secondary)] transition hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] min-[360px]:px-2 sm:px-2.5"
+            >
+              About
+            </Link>
             {user ? (
               <div className="flex shrink-0 items-center gap-2">
                 <span className="hidden max-w-[140px] truncate text-xs font-semibold text-[var(--text-secondary)] sm:inline">
@@ -163,7 +171,7 @@ export function Scoreboard({
                     aria-label={`Sign out (${user.name})`}
                     title={`Signed in as ${user.name}`}
                     onClick={onLogout}
-                    className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold whitespace-nowrap text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-2 text-xs font-semibold whitespace-nowrap text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)] min-[360px]:px-2.5 sm:px-3"
                   >
                     Sign out
                   </button>
@@ -175,7 +183,7 @@ export function Scoreboard({
                   type="button"
                   data-testid="header-auth-button"
                   onClick={onOpenAuth}
-                  className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-2 text-xs font-bold whitespace-nowrap text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)] sm:px-3.5"
+                  className="inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border border-[var(--primary)] bg-[var(--primary-soft)] px-2 py-2 text-xs font-bold whitespace-nowrap text-[var(--primary)] transition hover:bg-[var(--primary)] hover:text-[var(--primary-ink)] min-[360px]:px-2.5 sm:px-3.5"
                 >
                   Sign in
                 </button>

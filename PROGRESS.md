@@ -145,6 +145,14 @@
   - `web/`: `npm run lint`, `npm test` (`29 passed` across 5 test files), `npx tsc --noEmit`, `npm run build` (clean).
   - Live `SIMULATOR_IDLE_MINUTES=1` proof against local Postgres: bowled at boot (`seq 17925 -> 17948`), paused cleanly at ~60 s, closed idle PG pool connections (`otherConnections: 0`), served 5x `/api/live` (`200`) + `/api/health` (`200`) with `deltaLastSeq = 0` & `deltaInserts = 0`, and resumed in **`31 ms`** on WS connect with `seq = 17949` (`0` gaps). Note: hosted Neon cold-start wake delay (`<= 3 s` budget) depends on Neon region wake latency and remains to be timed after deploy.
 
+### Static Hackathon `/about` Page (`web/`)
+- **What was built (`web/` only; `api/` untouched):**
+  - Added static `/about` route ([about/page.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/app/about/page.tsx)) and [AboutView.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/AboutView.tsx) with Hero (`"Live demo uses a simulated match."` + `Watch the live demo`), Problem, Features (`10`/`3` scoring, live feed, reconnect, moderated chat, AI commentary, Ask), `320 px`-safe HTML/CSS pipeline diagram, Engineering (including plain reconnect & long-absence 60-ball resync), Tech Stack from `package.json`/config, How to Try It, Built by Siva + GitHub link (`https://github.com/forex911/Krikbuzz`), and footer disclaimer (`"Demo project with a simulated match. Not affiliated with Cricbuzz or any cricket board."`).
+  - Added `About` link to [Scoreboard.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/Scoreboard.tsx) (`44 px` height, non-crowding at `320 px`) and `ArrowLeftIcon` / `ArrowRightIcon` to [Icons.tsx](file:///d:/projects/Krikbuzz%20Live/web/src/components/Icons.tsx).
+- **Local verification:**
+  - `web/`: `npm run lint`, `npm test` (`30 passed` across 5 files), `npx tsc --noEmit`, `npm run build` (static `/about`).
+  - Headless Chrome check on `next start`: `0` API calls & `0` WS connections on `/about`, `0 px` overflow at `320` & `1280 px`, non-overlapping `320 px` Row 1 header (`Sign in` & `Sign out`), and signed-in session preserved across `/` → `/about` → `/`.
+
 ## Verify after deploy
 - **Module 1 (`01-setup`):**
   - Set Render Health Check Path to `GET /api/live`, verify `200 {"status":"ok"}`, and verify `GET https://<render-service>.onrender.com/api/health` returns `200 {"status":"ok"}` against Neon Postgres.

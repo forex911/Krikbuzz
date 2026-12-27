@@ -10,6 +10,7 @@ vi.mock('next/font/google', () => ({
 }));
 
 import { metadata } from '@/app/layout';
+import { AboutView } from '@/components/AboutView';
 import { AskPanel } from '@/components/AskPanel';
 import { BallChip } from '@/components/BallChip';
 import { BallFeed } from '@/components/BallFeed';
@@ -66,6 +67,7 @@ describe('Bright sports design tokens, WCAG AA contrast, reduced motion, and met
       'src/components/BallFeed.tsx',
       'src/components/MatchCentre.tsx',
       'src/components/Icons.tsx',
+      'src/components/AboutView.tsx',
       'src/components/PredictPanel.tsx',
       'src/components/ChatPanel.tsx',
       'src/components/AskPanel.tsx',
@@ -427,5 +429,38 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     expect(css).toContain('outline: 2px solid var(--primary);');
     expect(css).toContain("[data-scroll-pane]:focus-visible");
     expect(css).not.toMatch(/^\*:focus-visible/m);
+  });
+
+  it('renders static /about view with navigation links, disclaimer, and zero admin/secret details', () => {
+    const scoreboardHtml = renderToStaticMarkup(
+      createElement(Scoreboard, {
+        match: null,
+        ballsNewestFirst: [],
+        status: 'live',
+        isLoading: false,
+        user: null,
+        onOpenAuth: () => {},
+      }),
+    );
+    expect(scoreboardHtml).toContain('href="/about"');
+    expect(scoreboardHtml).toContain('>About<');
+
+    const aboutHtml = renderToStaticMarkup(createElement(AboutView));
+    expect(aboutHtml).toContain('Krikbuzz Live');
+    expect(aboutHtml).toContain('Live demo uses a simulated match.');
+    expect(aboutHtml).toContain('Watch the live demo');
+    expect(aboutHtml).toContain('Back to match');
+    expect(aboutHtml).toContain('href="/"');
+    expect(aboutHtml).toContain('href="https://github.com/forex911/Krikbuzz"');
+    expect(aboutHtml).toContain(
+      'Demo project with a simulated match. Not affiliated with Cricbuzz or any cricket board.',
+    );
+
+    // Ensure /about module does not import API/WS clients or leak secrets/admin/unbuilt features
+    const aboutSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/AboutView.tsx'),
+      'utf8',
+    );
+    expect(aboutSrc).not.toMatch(/connectMatchSocket|fetchDemoMatch|\/simulate|ADMIN_|JWT_SECRET|DATABASE_URL|localhost:|onrender\.com|Redis|push notification|PWA/i);
   });
 });
