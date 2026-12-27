@@ -20,9 +20,12 @@ export const metadata: Metadata = {
     'Mobile-first real-time cricket match centre with live ball-by-ball updates, over predictions, fan chat, and grounded Q&A.',
   icons: {
     icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/icon.png', type: 'image/png', sizes: '192x192' },
       { url: '/brand/krikbuzz-icon.webp', type: 'image/webp' },
-      { url: '/icon.svg', type: 'image/svg+xml' },
     ],
+    shortcut: ['/favicon.ico'],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 };
 

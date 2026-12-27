@@ -115,6 +115,9 @@ describe('Bright sports design tokens, WCAG AA contrast, reduced motion, and met
     expect(String(metadata.description).length).toBeGreaterThan(25);
     const iconPath = path.resolve(process.cwd(), 'src/app/icon.svg');
     expect(fs.existsSync(iconPath)).toBe(true);
+    expect(fs.existsSync(path.resolve(process.cwd(), 'src/app/favicon.ico'))).toBe(true);
+    expect(fs.existsSync(path.resolve(process.cwd(), 'src/app/icon.png'))).toBe(true);
+    expect(fs.existsSync(path.resolve(process.cwd(), 'src/app/apple-icon.png'))).toBe(true);
   });
 });
 
