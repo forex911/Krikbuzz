@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/font/google', () => ({
   Inter: () => ({ variable: '--font-sans' }),
-  Barlow_Condensed: () => ({ variable: '--font-display' }),
+  Bricolage_Grotesque: () => ({ variable: '--font-display' }),
 }));
 
 import { metadata } from '@/app/layout';
@@ -42,34 +42,34 @@ function contrastRatio(fgHex: string, bgHex: string): number {
   return (bright + 0.05) / (dark + 0.05);
 }
 
-describe('Bright sports design tokens, WCAG AA contrast, reduced motion, and metadata', () => {
-  it('defines exact bright palette CSS tokens in globals.css and keeps components free of hard-coded hex values', () => {
+describe('Fan Arena design tokens, WCAG AA contrast, reduced motion, and metadata', () => {
+  it('defines exact Fan Arena CSS tokens in globals.css and keeps components free of hard-coded hex values', () => {
     const cssPath = path.resolve(process.cwd(), 'src/app/globals.css');
     const css = fs.readFileSync(cssPath, 'utf8');
 
-    expect(css).toContain('--bg-page: #F6F8FC');
-    expect(css).toContain('--bg-card: #FFFFFF');
-    expect(css).toContain('--border-default: #E2E8F0');
-    expect(css).toContain('--text-primary: #0F172A');
-    expect(css).toContain('--text-secondary: #475569');
-    expect(css).toContain('--primary: #1D4ED8');
-    expect(css).toContain('--four: #047857');
-    expect(css).toContain('--six: #6D28D9');
-    expect(css).toContain('--wicket: #DC2626');
-    expect(css).toContain('--boundary-ink: #FFFFFF');
-    expect(css).toContain('--extra-bg: #FDE68A');
-    expect(css).toContain('--extra-text: #78350F');
-    expect(css).toContain('--bg-nav: #0F172A');
-    expect(css).toContain('--hero-bg: #0A1628');
-    expect(css).toContain('--accent-lime: #A3E635');
-    expect(css).toContain('--live-pill-bg: #DC2626');
-    expect(css).toContain('--points-pill-bg: #F3E8FF');
+    expect(css).toContain('--night: #0A0F2C');
+    expect(css).toContain('--panel: #171E45');
+    expect(css).toContain('--raised: #252E63');
+    expect(css).toContain('--violet: #3A2BD9');
+    expect(css).toContain('--violet-deep: #2A1DB0');
+    expect(css).toContain('--violet-line: #9C93F5');
+    expect(css).toContain('--violet-text: #DAD6FF');
+    expect(css).toContain('--lime: #C6F24E');
+    expect(css).toContain('--amber: #FFD27A');
+    expect(css).toContain('--red: #D11F3F');
+    expect(css).toContain('--sky: #7FE3FF');
+    expect(css).toContain('--white: #FFFFFF');
+    expect(css).toContain('--muted: #B9C0E8');
+    expect(css).toContain('--muted-ink: #4B5578');
+    expect(css).toContain('--input-line: #8D96CC');
 
     // All UI components must use semantic CSS tokens only, with no hard-coded hex colors.
     const componentFiles = [
+      'src/components/OverRing.tsx',
       'src/components/Scoreboard.tsx',
       'src/components/BallChip.tsx',
       'src/components/BallFeed.tsx',
+      'src/components/MatchPulse.tsx',
       'src/components/MatchCentre.tsx',
       'src/components/Icons.tsx',
       'src/components/AboutView.tsx',
@@ -84,28 +84,26 @@ describe('Bright sports design tokens, WCAG AA contrast, reduced motion, and met
     }
   });
 
-  it('meets WCAG AA (>= 4.5:1) contrast across all bright token pairs', () => {
+  it('meets WCAG AA (>= 4.5:1) contrast across all Fan Arena token pairs', () => {
     const pairs: Array<[string, string, string]> = [
-      ['primary text on page', '#0F172A', '#F6F8FC'],
-      ['primary text on card', '#0F172A', '#FFFFFF'],
-      ['secondary text on card', '#475569', '#FFFFFF'],
-      ['secondary text on page', '#475569', '#F6F8FC'],
-      ['secondary text on muted', '#475569', '#F1F5F9'],
-      ['white ink on primary CTA', '#FFFFFF', '#1D4ED8'],
-      ['white ink on Four chip', '#FFFFFF', '#047857'],
-      ['white ink on Six chip', '#FFFFFF', '#6D28D9'],
-      ['white ink on Wicket chip', '#FFFFFF', '#DC2626'],
-      ['wide/no-ball text on extra bg', '#78350F', '#FDE68A'],
-      ['live status text on live bg', '#047857', '#ECFDF5'],
-      ['warn status text on warn bg', '#78350F', '#FFFBEB'],
-      ['nav primary text on dark nav', '#F8FAFC', '#0F172A'],
-      ['nav secondary text on dark nav', '#CBD5E1', '#0F172A'],
-      ['hero primary ink on dark stadium', '#FFFFFF', '#0A1628'],
-      ['hero muted text on dark stadium', '#CBD5E1', '#0A1628'],
-      ['electric lime accent on stadium', '#A3E635', '#0A1628'],
-      ['dark ink on electric lime button', '#0F172A', '#A3E635'],
-      ['white ink on broadcast live pill', '#FFFFFF', '#DC2626'],
-      ['purple points pill ink on soft tint', '#6D28D9', '#F3E8FF'],
+      ['white ink on night', '#FFFFFF', '#0A0F2C'],
+      ['muted text on night', '#B9C0E8', '#0A0F2C'],
+      ['white ink on panel', '#FFFFFF', '#171E45'],
+      ['muted text on panel', '#B9C0E8', '#171E45'],
+      ['white ink on raised', '#FFFFFF', '#252E63'],
+      ['lime accent on raised', '#C6F24E', '#252E63'],
+      ['sky accent on raised', '#7FE3FF', '#252E63'],
+      ['white ink on violet', '#FFFFFF', '#3A2BD9'],
+      ['violet-text on violet', '#DAD6FF', '#3A2BD9'],
+      ['lime accent on violet', '#C6F24E', '#3A2BD9'],
+      ['violet-text on violet-deep', '#DAD6FF', '#2A1DB0'],
+      ['white ink on violet-deep', '#FFFFFF', '#2A1DB0'],
+      ['night ink on lime', '#0A0F2C', '#C6F24E'],
+      ['night ink on white', '#0A0F2C', '#FFFFFF'],
+      ['muted-ink on white', '#4B5578', '#FFFFFF'],
+      ['white ink on LIVE red / wicket', '#FFFFFF', '#D11F3F'],
+      ['night ink on amber wide/nb', '#0A0F2C', '#FFD27A'],
+      ['night ink on sky six', '#0A0F2C', '#7FE3FF'],
     ];
 
     for (const [label, fg, bg] of pairs) {
@@ -282,22 +280,19 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     );
     expect(headerSignedOutHtml).toContain('<h1');
     expect(headerSignedOutHtml).toContain('data-testid="header-auth-button"');
-    expect(headerSignedOutHtml).toContain('>Sign in<');
+    expect(headerSignedOutHtml).toContain('Join the game');
     expect(headerSignedOutHtml).toContain('data-testid="striker-name"');
     expect(headerSignedOutHtml).toContain('R. Sharma');
     expect(headerSignedOutHtml).toContain('data-testid="non-striker-name"');
     expect(headerSignedOutHtml).toContain('S. Gill');
-    expect(headerSignedOutHtml).toContain('Extras');
+    expect(headerSignedOutHtml).toContain('Batting now');
+    expect(headerSignedOutHtml).toContain('Other end');
+    expect(headerSignedOutHtml).toContain('Extras: 2');
+    expect(headerSignedOutHtml).toContain('data-testid="over-ring"');
     expect(headerSignedOutHtml).toContain('/brand/krikbuzz-icon.webp');
-    expect(headerSignedOutHtml).toContain('/brand/krikbuzz-wordmark.webp');
-    expect(headerSignedOutHtml).toContain('/brand/stadium-hero.webp');
 
     const brandDir = path.resolve(process.cwd(), 'public/brand');
     expect(fs.existsSync(path.join(brandDir, 'krikbuzz-icon.webp'))).toBe(true);
-    expect(fs.existsSync(path.join(brandDir, 'krikbuzz-wordmark.webp'))).toBe(
-      true,
-    );
-    expect(fs.existsSync(path.join(brandDir, 'stadium-hero.webp'))).toBe(true);
 
     const headerSignedInHtml = renderToStaticMarkup(
       createElement(Scoreboard, {
@@ -341,7 +336,7 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     const feedChipHtml = renderToStaticMarkup(
       createElement(BallChip, { ball: sampleBall, size: 'feed' }),
     );
-    expect(feedChipHtml).toContain('>1 RUN<');
+    expect(feedChipHtml).toContain('>1<');
     expect(feedChipHtml).not.toContain('1 1 RUN');
 
     const compactChipHtml = renderToStaticMarkup(
@@ -362,7 +357,10 @@ describe('UI state coverage and Ask refusal card visibility', () => {
         liveAnnouncement: '',
       }),
     );
+    expect(feedHtml).toContain('Ball by ball');
+    expect(feedHtml).toContain('SINGLE');
     expect(feedHtml).toContain('15/1 (1.5)');
+    expect(feedHtml).not.toContain('#1');
     expect(feedHtml).not.toContain('(15/1, 1.5 ov)');
     expect(feedHtml).toContain('min-h-[2.75rem]');
     expect(feedHtml.match(/P\. Cummins to V\. Kohli/g)).toHaveLength(1);
@@ -424,10 +422,12 @@ describe('UI state coverage and Ask refusal card visibility', () => {
         onRetryLeaderboard: () => {},
       }),
     );
-    const leaderboardPos = predictHtml.indexOf('Leaderboard');
+    const footnotePos = predictHtml.indexOf('data-testid="predict-footnote"');
     const recentPicksPos = predictHtml.indexOf('Your Recent Picks');
-    expect(leaderboardPos).toBeGreaterThan(-1);
-    expect(recentPicksPos).toBeGreaterThan(leaderboardPos);
+    const leaderboardPos = predictHtml.indexOf('Leaderboard');
+    expect(footnotePos).toBeGreaterThan(-1);
+    expect(recentPicksPos).toBeGreaterThan(footnotePos);
+    expect(leaderboardPos).toBeGreaterThan(recentPicksPos);
 
     const scopedNotice = {
       text: 'Locked 0-5 runs for Over 2 (Innings 7).',
@@ -452,25 +452,13 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     const cssPath = path.resolve(process.cwd(), 'src/app/globals.css');
     const css = fs.readFileSync(cssPath, 'utf8');
     expect(css).toContain('@layer base');
-    expect(css).toContain('outline: 2px solid var(--primary);');
+    expect(css).toContain('outline: 3px solid var(--lime);');
+    expect(css).toContain('outline: 3px solid var(--night);');
     expect(css).toContain("[data-scroll-pane]:focus-visible");
     expect(css).not.toMatch(/^\*:focus-visible/m);
   });
 
   it('renders static /about view with navigation links, disclaimer, and zero admin/secret details', () => {
-    const scoreboardHtml = renderToStaticMarkup(
-      createElement(Scoreboard, {
-        match: null,
-        ballsNewestFirst: [],
-        status: 'live',
-        isLoading: false,
-        user: null,
-        onOpenAuth: () => {},
-      }),
-    );
-    expect(scoreboardHtml).toContain('href="/about"');
-    expect(scoreboardHtml).toContain('>About<');
-
     const aboutHtml = renderToStaticMarkup(createElement(AboutView));
     expect(aboutHtml).toContain('Krikbuzz Live');
     expect(aboutHtml).toContain('Live demo uses a simulated match.');
@@ -488,5 +476,64 @@ describe('UI state coverage and Ask refusal card visibility', () => {
       'utf8',
     );
     expect(aboutSrc).not.toMatch(/connectMatchSocket|fetchDemoMatch|\/simulate|ADMIN_|JWT_SECRET|DATABASE_URL|localhost:|onrender\.com|Redis|push notification|PWA/i);
+    expect(aboutSrc).toContain('bg-[var(--night)]');
+    expect(aboutSrc).toContain('bg-[var(--violet)]');
+  });
+
+  it('renders The stand Chat and Ask controls with visible spec labels and alternating chat author tones', () => {
+    const chatHtml = renderToStaticMarkup(
+      createElement(ChatPanel, {
+        embedded: true,
+        messages: [
+          {
+            id: 1,
+            name: 'Fan One',
+            text: 'What a shot!',
+            createdAt: '2026-12-25T13:00:00.000Z',
+          },
+          {
+            id: 2,
+            name: 'Fan Two',
+            text: 'Calling 11+ next over',
+            createdAt: '2026-12-25T13:00:10.000Z',
+          },
+        ],
+        loading: false,
+        loadError: null,
+        onRetryLoad: () => {},
+        connectionStatus: 'live',
+        user: null,
+        draft: 'Draft cheer',
+        onDraftChange: () => {},
+        isSending: false,
+        noticeMessage: null,
+        errorMessage: null,
+        onSendMessage: () => {},
+      }),
+    );
+    expect(chatHtml).toContain('Your message');
+    expect(chatHtml).toContain('Cheer for your team');
+    expect(chatHtml).toContain('data-chat-author-tone="lime"');
+    expect(chatHtml).toContain('data-chat-author-tone="sky"');
+    expect(chatHtml).toContain('value="Draft cheer"');
+
+    const askHtml = renderToStaticMarkup(
+      createElement(AskPanel, {
+        embedded: true,
+        connectionStatus: 'live',
+        user: null,
+        draft: 'Unsent question',
+        onDraftChange: () => {},
+        isAsking: false,
+        noticeMessage: null,
+        errorMessage: null,
+        entries: [],
+        onAskQuestion: () => {},
+      }),
+    );
+    expect(askHtml).toContain('Or type your own');
+    expect(askHtml).toContain('Ask about this match');
+    expect(askHtml).toContain('min-h-[48px] w-full');
+    expect(askHtml).toContain('value="Unsent question"');
   });
 });

@@ -1,16 +1,22 @@
-import type { Metadata } from 'next';
-import { Barlow_Condensed, Inter } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import { Bricolage_Grotesque, Inter } from 'next/font/google';
 import './globals.css';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  interactiveWidget: 'resizes-content',
+};
 
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '600', '700'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
 });
 
-const barlowCondensed = Barlow_Condensed({
+const bricolageGrotesque = Bricolage_Grotesque({
   subsets: ['latin'],
-  weight: ['700', '800'],
+  weight: ['600', '700', '800'],
   variable: '--font-display',
 });
 
@@ -37,9 +43,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${barlowCondensed.variable}`}
+      className={`${inter.variable} ${bricolageGrotesque.variable}`}
     >
-      <body className="min-h-screen bg-[var(--bg-page)] font-sans text-[15px] leading-relaxed text-[var(--text-primary)] antialiased">
+      <body className="min-h-screen bg-[var(--night)] font-sans text-[15px] leading-relaxed text-[var(--white)] antialiased">
         {children}
       </body>
     </html>

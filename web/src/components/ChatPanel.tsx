@@ -31,6 +31,7 @@ interface ChatPanelProps {
   noticeMessage: string | null;
   errorMessage: string | null;
   onSendMessage: () => void;
+  embedded?: boolean;
 }
 
 export function ChatPanel({
@@ -46,6 +47,7 @@ export function ChatPanel({
   noticeMessage,
   errorMessage,
   onSendMessage,
+  embedded = false,
 }: ChatPanelProps) {
   const inputId = useId();
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -94,66 +96,70 @@ export function ChatPanel({
   return (
     <section
       aria-label="Live fan chat"
-      className="flex h-full min-h-0 flex-col rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-3.5 shadow-[var(--shadow-card)] sm:p-4"
+      className={
+        embedded
+          ? 'flex h-full min-h-0 flex-col text-[var(--white)]'
+          : 'flex h-full min-h-0 flex-col rounded-[28px] bg-[var(--panel)] p-4 text-[var(--white)] lg:rounded-[32px] lg:p-6'
+      }
     >
       {(connectionStatus === 'offline' ||
         connectionStatus === 'reconnecting') && (
-          <p
-            role="status"
-            className="mb-4 flex items-center gap-2 rounded-[12px] border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--status-warn-text)]"
-          >
-            {connectionStatus === 'offline' ? (
-              <AlertCircleIcon className="h-4 w-4 shrink-0" />
-            ) : (
-              <RefreshIcon className="h-4 w-4 shrink-0" />
-            )}
-            <span>
-              {connectionStatus === 'offline'
-                ? 'Browser offline — new messages will sync when reconnected.'
-                : 'Reconnecting — missed chat messages will refresh on reconnect.'}
-            </span>
-          </p>
-        )}
+        <p
+          role="status"
+          className="mb-3 flex shrink-0 items-center gap-2 rounded-full bg-[var(--amber)] px-3.5 py-1.5 text-xs font-bold text-[var(--night)]"
+        >
+          {connectionStatus === 'offline' ? (
+            <AlertCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <RefreshIcon className="h-4 w-4 shrink-0" />
+          )}
+          <span>
+            {connectionStatus === 'offline'
+              ? 'Browser offline — new messages will sync when reconnected.'
+              : 'Reconnecting — missed chat messages will refresh on reconnect.'}
+          </span>
+        </p>
+      )}
 
       <div className="flex shrink-0 items-center justify-between gap-2">
-        <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
+        <h3 className="text-xs font-bold tracking-wider text-[var(--muted)] uppercase">
           Fan Chat
-        </h2>
-        <span className="text-xs font-medium text-[var(--text-secondary)]">
+        </h3>
+        <span className="text-xs font-medium text-[var(--muted)]">
           Moderated · 5 / 10s
         </span>
       </div>
 
-      <div className="relative mt-3 flex min-h-0 flex-1 flex-col">
+      <div className="relative mt-2.5 flex min-h-0 flex-1 flex-col">
         {loading ? (
           <div
             aria-busy="true"
             aria-label="Loading chat messages"
-            className="flex-1 space-y-2 overflow-y-auto py-2"
+            className="flex-1 space-y-2 overflow-y-auto py-1"
           >
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-14 animate-pulse rounded-[12px] bg-[var(--bg-muted)] motion-reduce:animate-none"
+                className="h-14 animate-pulse rounded-[16px] bg-[var(--raised)] motion-reduce:animate-none"
               />
             ))}
           </div>
         ) : loadError && messages.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-4 text-center">
-            <p className="text-[15px] font-semibold text-[var(--text-primary)]">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-[16px] bg-[var(--raised)] p-4 text-center">
+            <p className="text-[15px] font-semibold text-[var(--white)]">
               {loadError}
             </p>
             <button
               type="button"
               onClick={onRetryLoad}
-              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-[12px] bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)]"
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--lime)] px-5 py-2 text-xs font-bold text-[var(--night)] transition"
             >
               <RefreshIcon className="h-4 w-4" />
               <span>Retry</span>
             </button>
           </div>
         ) : messages.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-4 py-6 text-center text-[15px] text-[var(--text-secondary)]">
+          <div className="flex flex-1 items-center justify-center rounded-[16px] bg-[var(--raised)] px-4 py-6 text-center text-[15px] text-[var(--muted)]">
             No messages yet. Join the conversation when you are ready.
           </div>
         ) : (
@@ -162,30 +168,39 @@ export function ChatPanel({
             onScroll={handleListScroll}
             data-testid="chat-message-list"
             data-scroll-pane="true"
-            className="min-h-0 flex-1 space-y-2 overflow-y-auto pt-1 pr-1 outline-none"
+            className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pt-1 pr-1 outline-none"
           >
-            {messages.map((msg) => {
+            {messages.map((msg, idx) => {
               const isMine = user !== null && msg.name === user.name;
               const timeLabel = formatClockTime(msg.createdAt);
+              const nameColorClass =
+                idx % 2 === 0 ? 'text-[var(--lime)]' : 'text-[var(--sky)]';
               return (
                 <li
                   key={msg.id}
-                  className={`rounded-[12px] border px-3 py-2.5 ${isMine
-                    ? 'border-[var(--primary)] bg-[var(--primary-soft)]'
-                    : 'border-[var(--border-default)] bg-[var(--bg-muted)]'
-                    }`}
+                  className="rounded-[16px] bg-[var(--raised)] px-[14px] py-[12px] text-[14px] text-[var(--white)]"
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-xs font-bold text-[var(--text-primary)]">
-                      {msg.name}
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <strong
+                        data-chat-author-tone={idx % 2 === 0 ? 'lime' : 'sky'}
+                        className={`truncate text-xs font-bold ${nameColorClass}`}
+                      >
+                        {msg.name}
+                      </strong>
+                      {isMine && (
+                        <span className="rounded-full bg-[var(--night)] px-2 py-0.5 text-[10px] font-bold text-[var(--lime)]">
+                          You
+                        </span>
+                      )}
                     </span>
                     {timeLabel && (
-                      <span className="tabular-score shrink-0 text-xs font-medium text-[var(--text-secondary)]">
+                      <span className="tabular-score shrink-0 text-[11px] font-medium text-[var(--muted)]">
                         {timeLabel}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 break-words text-[15px] leading-snug text-[var(--text-primary)]">
+                  <p className="mt-1 break-words text-[14px] leading-snug text-[var(--white)]">
                     {msg.text}
                   </p>
                 </li>
@@ -199,7 +214,7 @@ export function ChatPanel({
             <button
               type="button"
               onClick={handleJumpToBottom}
-              className="pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] shadow-[var(--shadow-sticky)] transition hover:bg-[var(--primary-hover)]"
+              className="pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--lime)] px-4 py-2 text-xs font-bold text-[var(--night)] transition"
             >
               <span>Latest messages</span>
               <ArrowDownIcon className="h-4 w-4" />
@@ -211,7 +226,8 @@ export function ChatPanel({
       {noticeMessage && (
         <p
           role="status"
-          className="mt-3 shrink-0 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+          data-testid="chat-notice"
+          className="mt-2.5 shrink-0 rounded-[16px] bg-[var(--raised)] px-3.5 py-2 text-xs font-semibold text-[var(--white)]"
         >
           {noticeMessage}
         </p>
@@ -220,34 +236,37 @@ export function ChatPanel({
       {errorMessage && (
         <p
           role="alert"
-          className="mt-3 flex shrink-0 items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+          data-testid="chat-error"
+          data-surface="light"
+          className="mt-2.5 flex shrink-0 items-start gap-2 rounded-[16px] bg-[var(--white)] px-3.5 py-2.5 text-xs font-bold text-[var(--night)]"
         >
-          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wicket)]" />
+          <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--red)]" />
           <span>{errorMessage}</span>
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-4 shrink-0 space-y-2">
-        <div className="flex gap-2">
-          <label htmlFor={inputId} className="sr-only">
-            Chat message
-          </label>
+      <form onSubmit={handleSubmit} className="mt-3 shrink-0 space-y-1.5 pt-1">
+        <label
+          htmlFor={inputId}
+          className="block text-[13px] font-medium text-[var(--muted)]"
+        >
+          Your message
+        </label>
+        <div className="flex items-center gap-2">
           <input
             id={inputId}
             type="text"
             value={draft}
             onChange={(e) => onDraftChange(e.target.value)}
             readOnly={isSending}
-            placeholder={
-              user ? 'Comment on the match…' : 'Write a message to post…'
-            }
+            placeholder="Cheer for your team"
             aria-describedby={overLimit ? `${inputId}-limit` : undefined}
-            className="min-h-[44px] min-w-0 flex-1 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+            className="h-[48px] min-w-0 flex-1 rounded-full border border-[var(--input-line)] bg-[var(--night)] px-[18px] text-[15px] text-[var(--white)] placeholder:text-[var(--muted)]"
           />
           <button
             type="submit"
             disabled={isSending || overLimit}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[12px] bg-[var(--primary)] px-4 py-2 text-xs font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-[48px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--lime)] px-4 text-xs font-bold text-[var(--night)] transition disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:text-[var(--muted)]"
           >
             <SendIcon className="h-4 w-4" />
             <span>
@@ -262,10 +281,9 @@ export function ChatPanel({
         {draft.length > 220 && (
           <p
             id={`${inputId}-limit`}
-            className={`tabular-score text-right text-xs font-semibold ${overLimit
-              ? 'text-[var(--wicket)]'
-              : 'text-[var(--text-secondary)]'
-              }`}
+            className={`tabular-score text-right text-xs font-semibold ${
+              overLimit ? 'text-[var(--amber)]' : 'text-[var(--muted)]'
+            }`}
           >
             {trimmedLength}/{CHAT_MAX_CHARS}
           </p>

@@ -184,7 +184,7 @@ function AuthModalDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="w-full max-w-sm rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-sticky)]"
+        className="w-full max-w-sm rounded-[28px] border border-[var(--raised)] bg-[var(--panel)] p-5 text-[var(--white)]"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -194,11 +194,11 @@ function AuthModalDialog({
               width={411}
               height={404}
               unoptimized
-              className="h-7 w-7 shrink-0 object-contain"
+              className="h-7 w-7 shrink-0 rounded-full object-contain"
             />
             <h2
               id="auth-modal-title"
-              className="truncate text-lg font-bold tracking-tight text-[var(--text-primary)]"
+              className="font-display truncate text-lg font-bold tracking-tight text-[var(--white)]"
             >
               {mode === 'login' ? 'Sign in to play' : 'Create fan account'}
             </h2>
@@ -208,7 +208,7 @@ function AuthModalDialog({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close sign in dialog"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-muted)]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--input-line)] bg-[var(--raised)] px-3.5 py-2 text-xs font-bold text-[var(--white)] transition hover:opacity-90"
           >
             <CloseIcon className="h-4 w-4" />
             <span>Close</span>
@@ -218,7 +218,7 @@ function AuthModalDialog({
         {reasonMessage && (
           <p
             role="status"
-            className="mt-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+            className="mt-3 rounded-[16px] bg-[var(--raised)] px-3.5 py-2.5 text-xs font-semibold text-[var(--white)]"
           >
             {reasonMessage}
           </p>
@@ -227,7 +227,7 @@ function AuthModalDialog({
         <div
           role="tablist"
           aria-label="Authentication mode"
-          className="mt-3 grid grid-cols-2 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-1"
+          className="mt-3 grid grid-cols-2 gap-1.5 rounded-full bg-[var(--night)] p-1.5"
         >
           <button
             type="button"
@@ -237,10 +237,11 @@ function AuthModalDialog({
               setMode('login');
               setErrorMsg(null);
             }}
-            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${mode === 'login'
-              ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
+            className={`min-h-[44px] rounded-full px-2 py-2 text-sm font-bold transition ${
+              mode === 'login'
+                ? 'bg-[var(--white)] text-[var(--night)]'
+                : 'text-[var(--white)] hover:bg-[var(--raised)]'
+            }`}
           >
             Sign in
           </button>
@@ -252,10 +253,11 @@ function AuthModalDialog({
               setMode('signup');
               setErrorMsg(null);
             }}
-            className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${mode === 'signup'
-              ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
+            className={`min-h-[44px] rounded-full px-2 py-2 text-sm font-bold transition ${
+              mode === 'signup'
+                ? 'bg-[var(--white)] text-[var(--night)]'
+                : 'text-[var(--white)] hover:bg-[var(--raised)]'
+            }`}
           >
             Sign up
           </button>
@@ -266,7 +268,7 @@ function AuthModalDialog({
             <div>
               <label
                 htmlFor="auth-name"
-                className="block text-xs font-semibold text-[var(--text-primary)]"
+                className="block text-[13px] font-medium text-[var(--muted)]"
               >
                 Display name
               </label>
@@ -280,7 +282,7 @@ function AuthModalDialog({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Asha"
-                className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+                className="mt-1 h-[48px] w-full rounded-full border border-[var(--input-line)] bg-[var(--night)] px-[18px] text-[15px] text-[var(--white)] placeholder:text-[var(--muted)]"
               />
             </div>
           )}
@@ -288,7 +290,7 @@ function AuthModalDialog({
           <div>
             <label
               htmlFor="auth-email"
-              className="block text-xs font-semibold text-[var(--text-primary)]"
+              className="block text-[13px] font-medium text-[var(--muted)]"
             >
               Email
             </label>
@@ -302,14 +304,14 @@ function AuthModalDialog({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="fan@example.com"
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+              className="mt-1 h-[48px] w-full rounded-full border border-[var(--input-line)] bg-[var(--night)] px-[18px] text-[15px] text-[var(--white)] placeholder:text-[var(--muted)]"
             />
           </div>
 
           <div>
             <label
               htmlFor="auth-password"
-              className="block text-xs font-semibold text-[var(--text-primary)]"
+              className="block text-[13px] font-medium text-[var(--muted)]"
             >
               Password
             </label>
@@ -322,16 +324,17 @@ function AuthModalDialog({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 text-[15px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+              className="mt-1 h-[48px] w-full rounded-full border border-[var(--input-line)] bg-[var(--night)] px-[18px] text-[15px] text-[var(--white)] placeholder:text-[var(--muted)]"
             />
           </div>
 
           {errorMsg && (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-[12px] border border-[var(--wicket)] bg-[var(--bg-card)] px-3 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+              data-surface="light"
+              className="flex items-start gap-2 rounded-[16px] bg-[var(--white)] px-3.5 py-2.5 text-xs font-bold text-[var(--night)]"
             >
-              <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--wicket)]" />
+              <AlertCircleIcon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--red)]" />
               <span>{errorMsg}</span>
             </p>
           )}
@@ -339,7 +342,7 @@ function AuthModalDialog({
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[44px] w-full rounded-[12px] bg-[var(--primary)] px-4 py-2.5 text-sm font-bold text-[var(--primary-ink)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[48px] w-full rounded-full bg-[var(--lime)] px-4 py-2.5 text-sm font-bold text-[var(--night)] transition disabled:cursor-not-allowed disabled:bg-[var(--raised)] disabled:text-[var(--muted)]"
           >
             {submitting
               ? mode === 'signup'

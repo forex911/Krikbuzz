@@ -1,8 +1,5 @@
-import {
-  formatFeedChipLabel,
-  getBallChipInfo,
-  type BallChipKind,
-} from '@/lib/format';
+import { getBallChipInfo } from '@/lib/format';
+import { getOverRingBallVisual } from '@/lib/overRing';
 import type { BallMessage } from '@/lib/types';
 
 interface BallChipProps {
@@ -11,23 +8,11 @@ interface BallChipProps {
   animate?: boolean;
 }
 
-const KIND_CLASSES: Record<BallChipKind, string> = {
-  dot: 'border-[var(--border-default)] bg-[var(--bg-muted)] text-[var(--text-secondary)]',
-  run: 'border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-primary)]',
-  four: 'border-[var(--four)] bg-[var(--four)] text-[var(--boundary-ink)] font-bold',
-  six: 'border-[var(--six)] bg-[var(--six)] text-[var(--boundary-ink)] font-bold',
-  wicket:
-    'border-[var(--wicket)] bg-[var(--wicket)] text-[var(--boundary-ink)] font-bold',
-  wide: 'border-[var(--extra-bg)] bg-[var(--extra-bg)] text-[var(--extra-text)] font-semibold',
-  noball:
-    'border-[var(--extra-bg)] bg-[var(--extra-bg)] text-[var(--extra-text)] font-semibold',
-};
-
-function getAnimationClass(kind: BallChipKind, animate: boolean): string {
+function getAnimationClass(ball: BallMessage, animate: boolean): string {
   if (!animate) return '';
-  if (kind === 'four') return 'animate-chip-four';
-  if (kind === 'six') return 'animate-chip-six';
-  if (kind === 'wicket') return 'animate-chip-wicket';
+  if (ball.wicket || ball.runs === 4 || ball.runs === 6) {
+    return 'animate-ring-ball-pop motion-reduce:animate-none';
+  }
   return '';
 }
 
@@ -37,16 +22,22 @@ export function BallChip({
   animate = false,
 }: BallChipProps) {
   const info = getBallChipInfo(ball);
-  const animClass = getAnimationClass(info.kind, animate);
+  const visual = getOverRingBallVisual(ball);
+  const animClass = getAnimationClass(ball, animate);
+  const isLongLabel = visual.shortText.length > 2;
 
   if (size === 'compact') {
     return (
       <span
-        aria-label={info.ariaLabel}
-        title={info.badgeText}
-        className={`tabular-score inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border px-1.5 text-xs font-bold min-[360px]:h-8 min-[360px]:min-w-8 min-[360px]:px-2 ${KIND_CLASSES[info.kind]} ${animClass}`}
+        aria-label={visual.ariaLabel}
+        title={visual.resultWord}
+        style={{
+          backgroundColor: visual.fillVar,
+          color: visual.textVar,
+        }}
+        className={`tabular-score inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-1.5 font-display text-xs font-extrabold ${animClass}`}
       >
-        {info.shortLabel}
+        {visual.shortText}
       </span>
     );
   }
@@ -54,9 +45,16 @@ export function BallChip({
   return (
     <span
       aria-label={info.ariaLabel}
-      className={`tabular-score inline-flex h-7 shrink-0 items-center rounded-full border px-2.5 text-xs font-bold tracking-wide uppercase ${KIND_CLASSES[info.kind]} ${animClass}`}
+      title={visual.resultWord}
+      style={{
+        backgroundColor: visual.fillVar,
+        color: visual.textVar,
+      }}
+      className={`tabular-score inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display font-extrabold ${
+        isLongLabel ? 'text-[11px] leading-none' : 'text-[15px] leading-none'
+      } ${animClass}`}
     >
-      {formatFeedChipLabel(ball)}
+      {visual.shortText}
     </span>
   );
 }

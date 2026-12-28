@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   useCallback,
   useEffect,
@@ -66,12 +67,12 @@ import { AskPanel } from './AskPanel';
 import { AuthModal } from './AuthModal';
 import { BallFeed } from './BallFeed';
 import { ChatPanel } from './ChatPanel';
-import { BroadcastIcon } from './Icons';
-import { PredictPanel } from './PredictPanel';
-import { Scoreboard } from './Scoreboard';
+import { MatchPulse } from './MatchPulse';
+import { LeaderboardSection, PredictPanel } from './PredictPanel';
+import { ArenaHeader, CompactScoreBar, ScoreCard } from './Scoreboard';
 
-type MobileTab = 'feed' | 'predict' | 'chat' | 'ask';
-type SideTab = 'predict' | 'chat' | 'ask';
+type MobileTab = 'live' | 'chat' | 'ask' | 'ranks';
+type SideTab = 'chat' | 'ask' | 'ranks';
 
 type PendingAuthAction =
   | {
@@ -84,24 +85,25 @@ type PendingAuthAction =
   | { kind: 'ask'; question: string };
 
 const MOBILE_TABS: ReadonlyArray<{ id: MobileTab; label: string }> = [
-  { id: 'feed', label: 'Feed' },
-  { id: 'predict', label: 'Predict' },
+  { id: 'live', label: 'Live' },
   { id: 'chat', label: 'Chat' },
   { id: 'ask', label: 'Ask' },
+  { id: 'ranks', label: 'Ranks' },
 ];
 
 const SIDE_TABS: ReadonlyArray<{ id: SideTab; label: string }> = [
-  { id: 'predict', label: 'Predict' },
   { id: 'chat', label: 'Chat' },
   { id: 'ask', label: 'Ask' },
+  { id: 'ranks', label: 'Ranks' },
 ];
 
 const SCROLL_LOCK_THRESHOLD_PX = 80;
 const SCROLL_TOP_RESET_PX = 24;
 
 export function MatchCentre() {
-  const [mobileTab, setMobileTab] = useState<MobileTab>('feed');
-  const [sideTab, setSideTab] = useState<SideTab>('predict');
+  const [mobileTab, setMobileTab] = useState<MobileTab>('live');
+  const [sideTab, setSideTab] = useState<SideTab>('chat');
+  const [kbInsetPx, setKbInsetPx] = useState(0);
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [ballsBySeq, setBallsBySeq] = useState<Map<number, BallMessage>>(
     () => new Map(),
@@ -128,7 +130,9 @@ export function MatchCentre() {
   const [userPredictions, setUserPredictions] = useState<StoredPrediction[]>(
     [],
   );
-  const [selectedBucket, setSelectedBucket] = useState<PredictionBucket>('6-10');
+  const [selectedBucket, setSelectedBucket] = useState<PredictionBucket | null>(
+    null,
+  );
   const [isSubmittingPrediction, setIsSubmittingPrediction] = useState(false);
   const [predictNotice, setPredictNotice] =
     useState<ScopedPredictNotice | null>(null);
@@ -498,31 +502,33 @@ export function MatchCentre() {
     refreshLeaderboardState,
   ]);
 
-  useEffect(() => {
+  const syncFeedScrollLock = useCallback((): void => {
     const feedEl = feedPaneRef.current;
-
-    const handleScroll = (): void => {
-      const y = Math.max(window.scrollY, feedEl?.scrollTop ?? 0);
-      if (y > SCROLL_LOCK_THRESHOLD_PX && frozenCutoffRef.current === null) {
-        frozenCutoffRef.current = highestSeqRef.current;
-        setFrozenCutoffSeq(highestSeqRef.current);
-      } else if (
-        y <= SCROLL_TOP_RESET_PX &&
-        frozenCutoffRef.current !== null
-      ) {
-        frozenCutoffRef.current = null;
-        setFrozenCutoffSeq(null);
-        setPendingNewCount(0);
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    feedEl?.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      feedEl?.removeEventListener('scroll', handleScroll);
-    };
+    const hasInnerScroll =
+      feedEl !== null && feedEl.scrollHeight > feedEl.clientHeight + 4;
+    const y = hasInnerScroll ? feedEl.scrollTop : window.scrollY;
+    if (y > SCROLL_LOCK_THRESHOLD_PX && frozenCutoffRef.current === null) {
+      frozenCutoffRef.current = highestSeqRef.current;
+      setFrozenCutoffSeq(highestSeqRef.current);
+    } else if (y <= SCROLL_TOP_RESET_PX && frozenCutoffRef.current !== null) {
+      frozenCutoffRef.current = null;
+      setFrozenCutoffSeq(null);
+      setPendingNewCount(0);
+    }
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const handleWindowScroll = (): void => {
+      syncFeedScrollLock();
+    };
+
+    window.addEventListener('scroll', handleWindowScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleWindowScroll);
+    };
+  }, [syncFeedScrollLock]);
 
   const allBallsNewestFirst = useMemo(
     () => toBallsNewestFirst(ballsBySeq),
@@ -724,6 +730,10 @@ export function MatchCentre() {
     setPredictError(null);
     setPredictNotice(null);
 
+    if (!selectedBucket) {
+      return;
+    }
+
     if (!authSession) {
       pendingAuthActionRef.current = {
         kind: 'predict',
@@ -919,8 +929,12 @@ export function MatchCentre() {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const behavior = reduced ? 'auto' : 'smooth';
-    if (feedPaneRef.current && feedPaneRef.current.scrollTop > 0) {
-      feedPaneRef.current.scrollTo({ top: 0, behavior });
+    const feedEl = feedPaneRef.current;
+    if (feedEl && feedEl.scrollHeight > feedEl.clientHeight + 4) {
+      if (feedEl.scrollTop > 0) {
+        feedEl.scrollTo({ top: 0, behavior });
+      }
+      return;
     }
     window.scrollTo({ top: 0, behavior });
   };
@@ -951,13 +965,34 @@ export function MatchCentre() {
     }
   }
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) {
+      return undefined;
+    }
+    const vv = window.visualViewport;
+    const syncViewportInset = (): void => {
+      const inset = Math.max(
+        0,
+        Math.round(window.innerHeight - (vv.height + vv.offsetTop)),
+      );
+      setKbInsetPx(inset > 80 ? inset : 0);
+    };
+    syncViewportInset();
+    vv.addEventListener('resize', syncViewportInset);
+    vv.addEventListener('scroll', syncViewportInset);
+    return () => {
+      vv.removeEventListener('resize', syncViewportInset);
+      vv.removeEventListener('scroll', syncViewportInset);
+    };
+  }, []);
+
   const isViewportPinnedMobileTab =
     mobileTab === 'chat' || mobileTab === 'ask';
 
   const selectMobileTab = (nextTab: MobileTab): void => {
     setMobileTab(nextTab);
     if (
-      (nextTab === 'chat' || nextTab === 'ask') &&
+      (nextTab === 'chat' || nextTab === 'ask' || nextTab === 'ranks') &&
       typeof window !== 'undefined' &&
       window.scrollY > 0
     ) {
@@ -965,33 +1000,10 @@ export function MatchCentre() {
     }
   };
 
-  const handleSelectNavSection = (section: 'match' | 'predict' | 'ask'): void => {
-    if (section === 'match') {
-      setMobileTab('feed');
-      handleJumpToLatest();
-      return;
-    }
-    if (section === 'predict') {
-      setMobileTab('predict');
-      setSideTab('predict');
-      return;
-    }
-    setMobileTab('ask');
-    setSideTab('ask');
-  };
-
-  const latestFeedSeq = allBallsNewestFirst[0]?.seq ?? 0;
-  const latestDisplaySeq = Math.max(match?.lastSeq ?? 0, latestFeedSeq);
-  const activeNavSection: 'match' | 'predict' | 'ask' =
-    sideTab === 'ask' || mobileTab === 'ask'
-      ? 'ask'
-      : sideTab === 'predict' || mobileTab === 'predict'
-        ? 'predict'
-        : 'match';
   const displayExtras =
     extrasState &&
-    match &&
-    extrasState.innings === (allBallsNewestFirst[0]?.innings ?? match.currentInnings)
+      match &&
+      extrasState.innings === (allBallsNewestFirst[0]?.innings ?? match.currentInnings)
       ? extrasState.extras
       : match?.extras;
 
@@ -999,66 +1011,355 @@ export function MatchCentre() {
     <div
       className={
         isViewportPinnedMobileTab
-          ? 'flex h-dvh flex-col overflow-hidden bg-[var(--bg-page)] text-[var(--text-primary)]'
-          : 'min-h-screen bg-[var(--bg-page)] text-[var(--text-primary)] lg:flex lg:h-dvh lg:flex-col lg:overflow-hidden'
+          ? 'flex h-[100dvh] flex-col overflow-hidden bg-[var(--night)] text-[var(--white)] md:block md:h-auto md:min-h-screen md:overflow-visible'
+          : 'min-h-screen bg-[var(--night)] text-[var(--white)]'
       }
     >
       <a
         href="#main-content"
-        className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-[12px] focus:bg-[var(--primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--primary-ink)] focus:not-sr-only"
+        className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-full focus:bg-[var(--lime)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--night)] focus:not-sr-only"
       >
         Skip to match content
       </a>
 
-      <Scoreboard
+      <ArenaHeader
         match={match}
         ballsNewestFirst={allBallsNewestFirst}
         status={connectionStatus}
-        isLoading={isLoading}
-        strikerName={creaseState?.striker ?? match?.striker}
-        nonStrikerName={creaseState?.nonStriker ?? match?.nonStriker}
-        bowlerName={creaseState?.bowler ?? match?.bowler}
-        extrasCount={displayExtras}
-        compactMobile={isViewportPinnedMobileTab}
-        activeNavSection={activeNavSection}
-        onSelectNavSection={handleSelectNavSection}
         user={authSession?.user ?? null}
         onOpenAuth={handleOpenAuth}
         onLogout={handleLogout}
       />
 
-      {/* Delivery sequence telemetry bar (clean status only, no mock debug buttons) */}
-      <div
+      {/* Step 6 layout: 3-column desktop/tablet Fan Arena + phone Live stack & fixed bottom nav */}
+      <main
+        id="main-content"
+        tabIndex={-1}
         className={
           isViewportPinnedMobileTab
-            ? 'mx-auto hidden w-full max-w-6xl shrink-0 items-center justify-between gap-2 px-3 pt-2 pb-0.5 text-xs text-[var(--text-secondary)] sm:px-4 lg:flex'
-            : 'mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between gap-2 px-3 pt-2 pb-0.5 text-xs text-[var(--text-secondary)] sm:px-4'
+            ? 'mx-auto flex min-h-0 w-full max-w-[1360px] flex-1 flex-col px-3 pb-[calc(84px+env(safe-area-inset-bottom,0px))] outline-none md:block md:flex-none md:px-8 md:pb-8'
+            : 'mx-auto w-full max-w-[1360px] px-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] outline-none md:px-8 md:pb-8'
         }
       >
-        <span className="tabular-score inline-flex items-center gap-1.5 font-semibold">
-          <BroadcastIcon className="h-3.5 w-3.5 text-[var(--primary)]" />
-          <span data-testid="delivery-seq">
-            Delivery #{latestDisplaySeq}
-          </span>
-          {(creaseState?.bowler ?? match?.bowler) && (
-            <span className="text-[var(--text-secondary)]">
-              · {creaseState?.bowler ?? match?.bowler} bowling
-            </span>
-          )}
-        </span>
-        {pendingNewCount > 0 && (
-          <span className="font-semibold text-[var(--primary)]">
-            {pendingNewCount} new above
-          </span>
-        )}
-      </div>
+        <div className="md:flex md:flex-wrap md:items-stretch md:gap-5">
+          {/* Column 1: ScoreCard (visible on desktop/tablet always; on phone only in Live tab) */}
+          <div
+            className={
+              mobileTab === 'live'
+                ? 'flex w-full flex-col md:flex-[1.21_1_340px] lg:flex-[1.21_1_430px]'
+                : 'hidden w-full flex-col md:flex md:flex-[1.21_1_340px] lg:flex-[1.21_1_430px]'
+            }
+          >
+            <ScoreCard
+              match={match}
+              ballsNewestFirst={allBallsNewestFirst}
+              isLoading={isLoading}
+              strikerName={creaseState?.striker ?? match?.striker}
+              nonStrikerName={creaseState?.nonStriker ?? match?.nonStriker}
+              bowlerName={creaseState?.bowler ?? match?.bowler}
+              extrasCount={displayExtras}
+            />
+          </div>
 
-      {/* Mobile section tabs (pinned right below sticky header while scrolling) */}
+          {/* Column 2 (tablet/desktop): Predict + Match pulse stacked */}
+          <div className="hidden md:flex md:flex-[1_1_320px] md:flex-col md:gap-5 lg:flex-[1_1_360px]">
+            <PredictPanel
+              openOver={currentOpenOver}
+              ballsNewestFirst={allBallsNewestFirst}
+              connectionStatus={connectionStatus}
+              matchStatus={match?.status}
+              user={authSession?.user ?? null}
+              selectedBucket={selectedBucket}
+              onSelectBucket={(bucket) => {
+                setSelectedBucket(bucket);
+                setPredictError(null);
+              }}
+              userPredictions={userPredictions}
+              isSubmitting={isSubmittingPrediction}
+              noticeMessage={activePredictNotice}
+              errorMessage={predictError}
+              onSubmitPrediction={handleSubmitPredictionClick}
+              leaderboard={leaderboard}
+              leaderboardLoading={leaderboardLoading}
+              leaderboardError={leaderboardError}
+              onRetryLeaderboard={() =>
+                setLeaderboardRetryCounter((n) => n + 1)
+              }
+              showLeaderboard={false}
+            />
+            <MatchPulse
+              ballsNewestFirst={allBallsNewestFirst}
+              currentInnings={
+                allBallsNewestFirst[0]?.innings ?? match?.currentInnings
+              }
+              isLoading={isLoading}
+            />
+          </div>
+
+          {/* Column 3 (tablet full-width below / desktop 3rd col): The stand (Chat | Ask | Ranks) */}
+          <aside
+            aria-label="Interactive match panels"
+            className="hidden md:flex md:basis-full md:flex-col lg:basis-[320px] lg:grow-[340]"
+          >
+            <div className="flex min-h-[480px] flex-1 flex-col gap-[14px] rounded-[32px] bg-[var(--panel)] p-6 lg:max-h-[700px]">
+              <h2 className="font-display text-[22px] leading-tight font-bold text-[var(--white)]">
+                The stand
+              </h2>
+              <div
+                role="tablist"
+                aria-label="Side panel tabs"
+                className="grid shrink-0 grid-cols-3 gap-2"
+              >
+                {SIDE_TABS.map((tab) => {
+                  const selected = sideTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      id={`side-tab-${tab.id}`}
+                      role="tab"
+                      type="button"
+                      aria-selected={selected}
+                      aria-controls={`side-panel-${tab.id}`}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => setSideTab(tab.id)}
+                      onKeyDown={(e) =>
+                        handleTabKeyDown(
+                          e,
+                          SIDE_TABS,
+                          sideTab,
+                          setSideTab,
+                          'side-tab',
+                        )
+                      }
+                      className={`h-[44px] rounded-full px-2 text-sm font-bold transition ${
+                        selected
+                          ? 'bg-[var(--white)] text-[var(--night)]'
+                          : 'bg-[var(--raised)] text-[var(--white)] hover:opacity-90'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                id={`side-panel-${sideTab}`}
+                data-scroll-pane="true"
+                role="tabpanel"
+                aria-labelledby={`side-tab-${sideTab}`}
+                className={
+                  sideTab === 'chat' || sideTab === 'ask'
+                    ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
+                    : 'min-h-0 flex-1 overflow-y-auto pr-1 outline-none'
+                }
+              >
+                {sideTab === 'chat' && (
+                  <ChatPanel
+                    embedded
+                    messages={chatMessages}
+                    loading={chatLoading}
+                    loadError={chatLoadError}
+                    onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
+                    connectionStatus={connectionStatus}
+                    user={authSession?.user ?? null}
+                    draft={chatDraft}
+                    onDraftChange={(next) => {
+                      setChatDraft(next);
+                      setChatError(null);
+                    }}
+                    isSending={isSendingChat}
+                    noticeMessage={chatNotice}
+                    errorMessage={chatError}
+                    onSendMessage={handleSendChatClick}
+                  />
+                )}
+                {sideTab === 'ask' && (
+                  <AskPanel
+                    embedded
+                    connectionStatus={connectionStatus}
+                    user={authSession?.user ?? null}
+                    draft={askDraft}
+                    onDraftChange={(next) => {
+                      setAskDraft(next);
+                      setAskError(null);
+                    }}
+                    isAsking={isAsking}
+                    noticeMessage={askNotice}
+                    errorMessage={askError}
+                    entries={askEntries}
+                    onAskQuestion={handleAskClick}
+                  />
+                )}
+                {sideTab === 'ranks' && (
+                  <LeaderboardSection
+                    embedded
+                    leaderboard={leaderboard}
+                    leaderboardLoading={leaderboardLoading}
+                    leaderboardError={leaderboardError}
+                    onRetryLeaderboard={() =>
+                      setLeaderboardRetryCounter((n) => n + 1)
+                    }
+                    user={authSession?.user ?? null}
+                    openOver={currentOpenOver}
+                  />
+                )}
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        {/* Phone Live tab Predict card (directly under ScoreCard) */}
+        {mobileTab === 'live' && (
+          <div className="mt-3 md:hidden">
+            <PredictPanel
+              openOver={currentOpenOver}
+              ballsNewestFirst={allBallsNewestFirst}
+              connectionStatus={connectionStatus}
+              matchStatus={match?.status}
+              user={authSession?.user ?? null}
+              selectedBucket={selectedBucket}
+              onSelectBucket={(bucket) => {
+                setSelectedBucket(bucket);
+                setPredictError(null);
+              }}
+              userPredictions={userPredictions}
+              isSubmitting={isSubmittingPrediction}
+              noticeMessage={activePredictNotice}
+              errorMessage={predictError}
+              onSubmitPrediction={handleSubmitPredictionClick}
+              leaderboard={leaderboard}
+              leaderboardLoading={leaderboardLoading}
+              leaderboardError={leaderboardError}
+              onRetryLeaderboard={() =>
+                setLeaderboardRetryCounter((n) => n + 1)
+              }
+              showLeaderboard={false}
+            />
+          </div>
+        )}
+
+        {/* Single Ball by ball feed: full-width below the grid on tablet/desktop, and 4th block on phone Live tab */}
+        <div
+          id="mobile-panel-live"
+          className={
+            mobileTab === 'live'
+              ? 'mt-3 outline-none md:mt-5'
+              : 'hidden outline-none md:mt-5 md:block'
+          }
+        >
+          <BallFeed
+            balls={visibleFeedBalls}
+            totalInMemory={allBallsNewestFirst.length}
+            isLoading={isLoading}
+            errorMessage={loadError}
+            connectionStatus={connectionStatus}
+            pendingNewCount={pendingNewCount}
+            onJumpToLatest={handleJumpToLatest}
+            onRetry={() => setRetryCounter((n) => n + 1)}
+            liveAnnouncement={liveAnnouncement}
+            scrollContainerRef={feedPaneRef}
+            onFeedScroll={syncFeedScrollLock}
+          />
+
+          {/* Phone Live tab bottom About link */}
+          <div className="mt-4 flex items-center justify-between px-1 text-xs text-[var(--muted)] md:hidden">
+            <span>Krikbuzz Live · Simulated T20 Demo</span>
+            <Link
+              href="/about"
+              data-testid="mobile-about-link"
+              className="inline-flex min-h-[44px] items-center font-bold text-[var(--lime)] hover:text-[var(--white)]"
+            >
+              About
+            </Link>
+          </div>
+        </div>
+
+        {/* Phone Chat, Ask, Ranks tabs under a compact score line */}
+        {mobileTab !== 'live' && (
+          <div
+            id={`mobile-panel-${mobileTab}`}
+            role="tabpanel"
+            aria-labelledby={`mobile-tab-${mobileTab}`}
+            style={kbInsetPx > 0 ? { marginBottom: `${kbInsetPx}px` } : undefined}
+            className={
+              isViewportPinnedMobileTab
+                ? 'flex min-h-0 flex-1 flex-col gap-3 outline-none md:hidden'
+                : 'space-y-3 outline-none md:hidden'
+            }
+          >
+            <div className="shrink-0">
+              <CompactScoreBar
+                match={match}
+                ballsNewestFirst={allBallsNewestFirst}
+              />
+            </div>
+
+            {mobileTab === 'chat' && (
+              <div className="min-h-0 flex-1">
+                <ChatPanel
+                  messages={chatMessages}
+                  loading={chatLoading}
+                  loadError={chatLoadError}
+                  onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
+                  connectionStatus={connectionStatus}
+                  user={authSession?.user ?? null}
+                  draft={chatDraft}
+                  onDraftChange={(next) => {
+                    setChatDraft(next);
+                    setChatError(null);
+                  }}
+                  isSending={isSendingChat}
+                  noticeMessage={chatNotice}
+                  errorMessage={chatError}
+                  onSendMessage={handleSendChatClick}
+                />
+              </div>
+            )}
+            {mobileTab === 'ask' && (
+              <div className="min-h-0 flex-1">
+                <AskPanel
+                  connectionStatus={connectionStatus}
+                  user={authSession?.user ?? null}
+                  draft={askDraft}
+                  onDraftChange={(next) => {
+                    setAskDraft(next);
+                    setAskError(null);
+                  }}
+                  isAsking={isAsking}
+                  noticeMessage={askNotice}
+                  errorMessage={askError}
+                  entries={askEntries}
+                  onAskQuestion={handleAskClick}
+                />
+              </div>
+            )}
+            {mobileTab === 'ranks' && (
+              <LeaderboardSection
+                leaderboard={leaderboard}
+                leaderboardLoading={leaderboardLoading}
+                leaderboardError={leaderboardError}
+                onRetryLeaderboard={() =>
+                  setLeaderboardRetryCounter((n) => n + 1)
+                }
+                user={authSession?.user ?? null}
+                openOver={currentOpenOver}
+              />
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Phone fixed bottom navigation bar (< 768px) */}
       <nav
         aria-label="Match sections"
-        className="sticky top-14 z-20 shrink-0 border-y border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-sticky)] lg:hidden"
+        data-testid="phone-bottom-nav"
+        style={{
+          bottom: `calc(12px + ${kbInsetPx}px + env(safe-area-inset-bottom, 0px))`,
+        }}
+        className="fixed right-3 left-3 z-40 rounded-[30px] border border-[var(--raised)] bg-[var(--panel)] p-[6px] md:hidden"
       >
-        <div role="tablist" className="mx-auto grid max-w-6xl grid-cols-4">
+        <div role="tablist" className="grid grid-cols-4 gap-[6px]">
           {MOBILE_TABS.map((tab) => {
             const selected = mobileTab === tab.id;
             return (
@@ -1080,10 +1381,11 @@ export function MatchCentre() {
                     'mobile-tab',
                   )
                 }
-                className={`min-h-[44px] border-b-2 px-2 py-2 text-center text-sm font-semibold transition ${selected
-                  ? 'border-[var(--primary)] text-[var(--primary)]'
-                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
+                className={`h-[48px] rounded-[24px] text-center text-sm transition ${
+                  selected
+                    ? 'bg-[var(--white)] font-bold text-[var(--night)]'
+                    : 'bg-transparent font-semibold text-[var(--white)] hover:bg-[var(--raised)]'
+                }`}
               >
                 {tab.label}
               </button>
@@ -1092,226 +1394,17 @@ export function MatchCentre() {
         </div>
       </nav>
 
-      {/* Main layout: pinned full-viewport height for mobile Chat/Ask, natural scroll for Feed/Predict */}
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className={`mx-auto w-full max-w-6xl px-3 outline-none sm:px-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-5 lg:px-4 lg:py-3 ${
-          isViewportPinnedMobileTab
-            ? 'flex min-h-0 flex-1 flex-col pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-            : 'py-3'
-        }`}
-      >
-        <div
-          ref={feedPaneRef}
-          id="mobile-panel-feed"
-          data-scroll-pane="true"
-          role="tabpanel"
-          aria-labelledby="mobile-tab-feed"
-          className={`${mobileTab === 'feed' ? 'block' : 'hidden'} outline-none lg:col-span-7 lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2`}
+      {/* Desktop / tablet footer */}
+      <footer className="mx-auto hidden max-w-[1360px] items-center justify-between px-4 pb-8 text-xs text-[var(--muted)] md:flex md:px-8">
+        <span>Krikbuzz Live · Simulated T20 Demo</span>
+        <Link
+          href="/about"
+          data-testid="footer-about-link"
+          className="inline-flex min-h-[44px] items-center font-bold text-[var(--lime)] hover:text-[var(--white)]"
         >
-          <BallFeed
-            balls={visibleFeedBalls}
-            totalInMemory={allBallsNewestFirst.length}
-            isLoading={isLoading}
-            errorMessage={loadError}
-            connectionStatus={connectionStatus}
-            pendingNewCount={pendingNewCount}
-            onJumpToLatest={handleJumpToLatest}
-            onRetry={() => setRetryCounter((n) => n + 1)}
-            liveAnnouncement={liveAnnouncement}
-          />
-        </div>
-
-        {mobileTab !== 'feed' && (
-          <div
-            id={`mobile-panel-${mobileTab}`}
-            role="tabpanel"
-            aria-labelledby={`mobile-tab-${mobileTab}`}
-            className={
-              isViewportPinnedMobileTab
-                ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none lg:hidden'
-                : 'lg:hidden'
-            }
-          >
-            {mobileTab === 'predict' && (
-              <PredictPanel
-                openOver={currentOpenOver}
-                ballsNewestFirst={allBallsNewestFirst}
-                connectionStatus={connectionStatus}
-                user={authSession?.user ?? null}
-                selectedBucket={selectedBucket}
-                onSelectBucket={(bucket) => {
-                  setSelectedBucket(bucket);
-                  setPredictError(null);
-                }}
-                userPredictions={userPredictions}
-                isSubmitting={isSubmittingPrediction}
-                noticeMessage={activePredictNotice}
-                errorMessage={predictError}
-                onSubmitPrediction={handleSubmitPredictionClick}
-                leaderboard={leaderboard}
-                leaderboardLoading={leaderboardLoading}
-                leaderboardError={leaderboardError}
-                onRetryLeaderboard={() =>
-                  setLeaderboardRetryCounter((n) => n + 1)
-                }
-              />
-            )}
-            {mobileTab === 'chat' && (
-              <ChatPanel
-                messages={chatMessages}
-                loading={chatLoading}
-                loadError={chatLoadError}
-                onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
-                connectionStatus={connectionStatus}
-                user={authSession?.user ?? null}
-                draft={chatDraft}
-                onDraftChange={(next) => {
-                  setChatDraft(next);
-                  setChatError(null);
-                }}
-                isSending={isSendingChat}
-                noticeMessage={chatNotice}
-                errorMessage={chatError}
-                onSendMessage={handleSendChatClick}
-              />
-            )}
-            {mobileTab === 'ask' && (
-              <AskPanel
-                connectionStatus={connectionStatus}
-                user={authSession?.user ?? null}
-                draft={askDraft}
-                onDraftChange={(next) => {
-                  setAskDraft(next);
-                  setAskError(null);
-                }}
-                isAsking={isAsking}
-                noticeMessage={askNotice}
-                errorMessage={askError}
-                entries={askEntries}
-                onAskQuestion={handleAskClick}
-              />
-            )}
-          </div>
-        )}
-
-        <aside
-          aria-label="Interactive match panels"
-          className="hidden lg:col-span-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col"
-        >
-          <div className="flex min-h-0 flex-1 flex-col gap-4">
-            <div
-              role="tablist"
-              aria-label="Side panel tabs"
-              className="grid shrink-0 grid-cols-3 rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-muted)] p-1"
-            >
-              {SIDE_TABS.map((tab) => {
-                const selected = sideTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    id={`side-tab-${tab.id}`}
-                    role="tab"
-                    type="button"
-                    aria-selected={selected}
-                    aria-controls={`side-panel-${tab.id}`}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => setSideTab(tab.id)}
-                    onKeyDown={(e) =>
-                      handleTabKeyDown(
-                        e,
-                        SIDE_TABS,
-                        sideTab,
-                        setSideTab,
-                        'side-tab',
-                      )
-                    }
-                    className={`min-h-[44px] rounded-lg px-2 py-2 text-sm font-semibold transition ${selected
-                      ? 'bg-[var(--bg-card)] text-[var(--primary)] shadow-[var(--shadow-card)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              id={`side-panel-${sideTab}`}
-              data-scroll-pane="true"
-              role="tabpanel"
-              aria-labelledby={`side-tab-${sideTab}`}
-              className={
-                sideTab === 'chat' || sideTab === 'ask'
-                  ? 'flex min-h-0 flex-1 flex-col overflow-hidden outline-none'
-                  : 'min-h-0 flex-1 overflow-y-auto pr-1 outline-none'
-              }
-            >
-              {sideTab === 'predict' && (
-                <PredictPanel
-                  openOver={currentOpenOver}
-                  ballsNewestFirst={allBallsNewestFirst}
-                  connectionStatus={connectionStatus}
-                  user={authSession?.user ?? null}
-                  selectedBucket={selectedBucket}
-                  onSelectBucket={(bucket) => {
-                    setSelectedBucket(bucket);
-                    setPredictError(null);
-                  }}
-                  userPredictions={userPredictions}
-                  isSubmitting={isSubmittingPrediction}
-                  noticeMessage={activePredictNotice}
-                  errorMessage={predictError}
-                  onSubmitPrediction={handleSubmitPredictionClick}
-                  leaderboard={leaderboard}
-                  leaderboardLoading={leaderboardLoading}
-                  leaderboardError={leaderboardError}
-                  onRetryLeaderboard={() =>
-                    setLeaderboardRetryCounter((n) => n + 1)
-                  }
-                />
-              )}
-              {sideTab === 'chat' && (
-                <ChatPanel
-                  messages={chatMessages}
-                  loading={chatLoading}
-                  loadError={chatLoadError}
-                  onRetryLoad={() => setChatRetryCounter((n) => n + 1)}
-                  connectionStatus={connectionStatus}
-                  user={authSession?.user ?? null}
-                  draft={chatDraft}
-                  onDraftChange={(next) => {
-                    setChatDraft(next);
-                    setChatError(null);
-                  }}
-                  isSending={isSendingChat}
-                  noticeMessage={chatNotice}
-                  errorMessage={chatError}
-                  onSendMessage={handleSendChatClick}
-                />
-              )}
-              {sideTab === 'ask' && (
-                <AskPanel
-                  connectionStatus={connectionStatus}
-                  user={authSession?.user ?? null}
-                  draft={askDraft}
-                  onDraftChange={(next) => {
-                    setAskDraft(next);
-                    setAskError(null);
-                  }}
-                  isAsking={isAsking}
-                  noticeMessage={askNotice}
-                  errorMessage={askError}
-                  entries={askEntries}
-                  onAskQuestion={handleAskClick}
-                />
-              )}
-            </div>
-          </div>
-        </aside>
-      </main>
+          About
+        </Link>
+      </footer>
 
       <AuthModal
         open={authModalOpen}

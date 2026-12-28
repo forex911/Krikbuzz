@@ -1,6 +1,11 @@
 import { formatCricketBallNotation, getBallChipInfo } from './format';
 import type { StoredPrediction } from './storage';
-import type { BallMessage, LeaderboardEntry, OpenOver } from './types';
+import type {
+  BallMessage,
+  LeaderboardEntry,
+  OpenOver,
+  PredictionBucket,
+} from './types';
 
 export const INITIAL_REPLAY_WINDOW = 60;
 export const MAX_BALLS_IN_MEMORY = 200;
@@ -431,4 +436,68 @@ export function advanceExtrasFromBall(
     extras: baseExtras + ball.extras,
     seq: ball.seq,
   };
+}
+
+export interface ScoredOverOutcome {
+  runs: number;
+  actualBucket: PredictionBucket;
+  points: 10 | 3 | 0;
+}
+
+function classifyRunsBucket(runs: number): PredictionBucket {
+  if (runs <= 5) return '0-5';
+  if (runs <= 10) return '6-10';
+  return '11+';
+}
+
+function scoreBucketDistance(
+  predicted: PredictionBucket,
+  actual: PredictionBucket,
+): 10 | 3 | 0 {
+  const order: PredictionBucket[] = ['0-5', '6-10', '11+'];
+  const diff = Math.abs(order.indexOf(predicted) - order.indexOf(actual));
+  if (diff === 0) return 10;
+  if (diff === 1) return 3;
+  return 0;
+}
+
+export function computeScoredPredictionOutcome(
+  prediction: StoredPrediction,
+  openOver: OpenOver,
+  ballsNewestFirst: readonly BallMessage[],
+): ScoredOverOutcome | null {
+  if (!prediction.bucket) {
+    return null;
+  }
+  const status = getPredictionLifecycleStatus(
+    prediction,
+    openOver,
+    ballsNewestFirst,
+  );
+  if (status !== 'scored') {
+    return null;
+  }
+
+  const overBalls = ballsNewestFirst.filter(
+    (b) => b.innings === prediction.innings && b.over === prediction.over,
+  );
+  if (overBalls.length === 0) {
+    return null;
+  }
+
+  const minOverSeq = Math.min(...overBalls.map((b) => b.seq));
+  const hasDeliveryBeforeOver = ballsNewestFirst.some(
+    (b) => b.seq < minOverSeq,
+  );
+  if (!hasDeliveryBeforeOver && minOverSeq !== 1) {
+    return null;
+  }
+
+  let runs = 0;
+  for (const b of overBalls) {
+    runs += b.runs;
+  }
+  const actualBucket = classifyRunsBucket(runs);
+  const points = scoreBucketDistance(prediction.bucket, actualBucket);
+  return { runs, actualBucket, points };
 }

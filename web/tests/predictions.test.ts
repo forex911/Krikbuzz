@@ -1,7 +1,11 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { PredictPanel } from '@/components/PredictPanel';
 import {
   advanceOpenOverFromBall,
   advanceOpenOverFromMatch,
+  computeScoredPredictionOutcome,
   deriveOpenOverFromBall,
   findHighlightableLeaderboardName,
   getPredictionLifecycleStatus,
@@ -299,5 +303,207 @@ describe('localStorage auth and per-user prediction persistence', () => {
 
     clearAuthSession(store);
     expect(loadAuthSession(store)).toBeNull();
+  });
+});
+
+describe('PredictPanel all UI_SPEC 2.4 states and scored outcome calculation', () => {
+  const dummyUser: PublicUser = {
+    id: 99,
+    email: 'fan99@example.com',
+    name: 'TesterFan',
+    role: 'fan',
+    createdAt: '2026-12-28T10:00:00.000Z',
+  };
+
+  function renderPredict(
+    overrides: Partial<React.ComponentProps<typeof PredictPanel>>,
+  ): string {
+    return renderToStaticMarkup(
+      createElement(PredictPanel, {
+        openOver: { innings: 1, overNo: 5 },
+        ballsNewestFirst: [],
+        connectionStatus: 'live',
+        matchStatus: 'live',
+        user: dummyUser,
+        selectedBucket: '6-10',
+        onSelectBucket: () => {},
+        userPredictions: [],
+        isSubmitting: false,
+        noticeMessage: null,
+        errorMessage: null,
+        onSubmitPrediction: () => {},
+        leaderboard: [],
+        leaderboardLoading: false,
+        leaderboardError: null,
+        onRetryLeaderboard: () => {},
+        ...overrides,
+      }),
+    );
+  }
+
+  it('computes completed over outcome only when prior-over delivery confirms full over in memory', () => {
+    const prevOverBall = makeBall(12, {
+      innings: 1,
+      over: 2,
+      ball: 6,
+      runs: 1,
+      score: { runs: 14, wickets: 0, overs: '2.0', runRate: 7 },
+    });
+    const over3Balls = [1, 2, 3, 4, 5, 6].map((b) =>
+      makeBall(12 + b, {
+        innings: 1,
+        over: 3,
+        ball: b,
+        runs: b === 6 ? 4 : 1, // 5*1 + 4 = 9 runs -> 6-10 bucket
+        score: { runs: 14 + (b === 6 ? 9 : b), wickets: 0, overs: `2.${b}`, runRate: 8 },
+      }),
+    );
+    const pred = {
+      innings: 1,
+      over: 3,
+      bucket: '6-10' as const,
+      submittedAt: '2026-12-28T10:00:00.000Z',
+    };
+
+    // Without prior-over ball (e.g. if wide before 3.1 was clipped), refuses to guess
+    expect(
+      computeScoredPredictionOutcome(
+        pred,
+        { innings: 1, overNo: 4 },
+        over3Balls.slice().reverse(),
+      ),
+    ).toBeNull();
+
+    // With prior-over delivery loaded -> computes exact 9 runs (6-10) = 10 pts
+    const exact = computeScoredPredictionOutcome(
+      pred,
+      { innings: 1, overNo: 4 },
+      [...over3Balls, prevOverBall].reverse(),
+    );
+    expect(exact).toEqual({ runs: 9, actualBucket: '6-10', points: 10 });
+
+    // Over 1 starting with wide (seq 201 after prior innings seq 200): requires prior seq 200 loaded
+    const inn1EndBall = makeBall(200, {
+      innings: 1,
+      over: 20,
+      ball: 6,
+      score: { runs: 150, wickets: 5, overs: '20.0', runRate: 7.5 },
+    });
+    const over1WithExtrasAndWicket10 = [
+      makeBall(201, {
+        innings: 2,
+        over: 1,
+        ball: 1,
+        runs: 2,
+        extras: 2,
+        extraType: 'wide',
+        score: { runs: 2, wickets: 0, overs: '0.0', runRate: 0 },
+      }),
+      makeBall(202, {
+        innings: 2,
+        over: 1,
+        ball: 1,
+        runs: 5,
+        extras: 1,
+        extraType: 'noball',
+        score: { runs: 7, wickets: 0, overs: '0.1', runRate: 42 },
+      }),
+      makeBall(203, {
+        innings: 2,
+        over: 1,
+        ball: 2,
+        runs: 0,
+        wicket: true,
+        score: { runs: 7, wickets: 10, overs: '0.2', runRate: 21 },
+      }),
+    ];
+    const inn2Pred = {
+      innings: 2,
+      over: 1,
+      bucket: '0-5' as const, // 7 runs = 6-10 bucket -> 1 step off = 3 pts
+      submittedAt: '2026-12-28T10:00:00.000Z',
+    };
+    expect(
+      computeScoredPredictionOutcome(
+        inn2Pred,
+        { innings: 3, overNo: 1 },
+        over1WithExtrasAndWicket10.slice().reverse(),
+      ),
+    ).toBeNull();
+    expect(
+      computeScoredPredictionOutcome(
+        inn2Pred,
+        { innings: 3, overNo: 1 },
+        [...over1WithExtrasAndWicket10, inn1EndBall].reverse(),
+      ),
+    ).toEqual({ runs: 7, actualBucket: '6-10', points: 3 });
+  });
+
+  it('renders signed out, no pick, sending, locked, scored, error, and predictions closed states', () => {
+    const signedOutHtml = renderPredict({ user: null, selectedBucket: '6-10' });
+    expect(signedOutHtml).toContain('Sign in to lock your pick');
+    expect(signedOutHtml).toContain('aria-pressed="true"');
+
+    const noPickHtml = renderPredict({ selectedBucket: null });
+    expect(noPickHtml).toContain('>Pick a range<');
+    expect(noPickHtml).toMatch(/data-testid="predict-submit-button"[^>]*disabled/);
+
+    const sendingHtml = renderPredict({ isSubmitting: true, selectedBucket: '11+' });
+    expect(sendingHtml).toContain('>Locking...<');
+    expect(sendingHtml).toMatch(/data-testid="predict-submit-button"[^>]*disabled/);
+
+    const lockedHtml = renderPredict({
+      selectedBucket: '0-5',
+      userPredictions: [
+        {
+          innings: 1,
+          over: 5,
+          bucket: '6-10',
+          submittedAt: '2026-12-28T10:00:00.000Z',
+        },
+      ],
+    });
+    expect(lockedHtml).toContain('>Locked: 6-10 for over 5<');
+    expect(lockedHtml).toMatch(/<fieldset[^>]*disabled/);
+
+    const prevBall = makeBall(12, { over: 2, ball: 6, runs: 1 });
+    const over3Balls = [1, 2, 3, 4, 5, 6].map((b) =>
+      makeBall(12 + b, {
+        over: 3,
+        ball: b,
+        runs: b === 3 ? 4 : 1, // 9 runs -> 6-10
+        score: { runs: 20 + b, wickets: 0, overs: `2.${b}`, runRate: 8 },
+      }),
+    );
+    const scoredHtml = renderPredict({
+      openOver: { innings: 1, overNo: 4 },
+      ballsNewestFirst: [...over3Balls, prevBall].reverse(),
+      userPredictions: [
+        {
+          innings: 1,
+          over: 3,
+          bucket: '6-10',
+          submittedAt: '2026-12-28T10:00:00.000Z',
+        },
+      ],
+    });
+    expect(scoredHtml).toContain('Spot on wins 10 points. One step off wins 3.');
+    expect(scoredHtml).toContain('Over 3 result: 9 runs (6-10) · +10 pts');
+
+    const errorHtml = renderPredict({
+      errorMessage: 'Predictions are only open for the next unstarted over',
+    });
+    expect(errorHtml).toContain('data-testid="predict-error"');
+    expect(errorHtml).toContain(
+      'Predictions are only open for the next unstarted over',
+    );
+
+    const closedHtml = renderPredict({
+      matchStatus: 'finished',
+      closedReason: 'Match finished — predictions are closed.',
+    });
+    expect(closedHtml).toContain('>Predictions closed<');
+    expect(closedHtml).toContain('Match finished — predictions are closed.');
+    expect(closedHtml).toMatch(/<fieldset[^>]*disabled/);
   });
 });
