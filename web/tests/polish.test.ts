@@ -535,5 +535,67 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     expect(askHtml).toContain('Ask about this match');
     expect(askHtml).toContain('min-h-[48px] w-full');
     expect(askHtml).toContain('value="Unsent question"');
+
+    const loadingScoreHtml = renderToStaticMarkup(
+      createElement(Scoreboard, {
+        match: null,
+        ballsNewestFirst: [],
+        status: 'connecting',
+        isLoading: true,
+      }),
+    );
+    expect(loadingScoreHtml).toContain('aria-busy="true"');
+    expect(loadingScoreHtml).toContain('Loading live score');
+    expect(loadingScoreHtml).toContain('motion-reduce:animate-none');
+
+    const loadingPredictHtml = renderToStaticMarkup(
+      createElement(PredictPanel, {
+        openOver: { innings: 1, overNo: 1 },
+        ballsNewestFirst: [],
+        isLoading: true,
+        user: null,
+        selectedBucket: null,
+        onSelectBucket: () => {},
+        userPredictions: [],
+        isSubmitting: false,
+        noticeMessage: null,
+        errorMessage: null,
+        onSubmitPrediction: () => {},
+        leaderboard: [],
+        leaderboardLoading: false,
+        leaderboardError: null,
+        onRetryLeaderboard: () => {},
+      }),
+    );
+    expect(loadingPredictHtml).toContain('aria-busy="true"');
+    expect(loadingPredictHtml).toContain('Loading predictions');
+
+    const inningsCompleteScoreHtml = renderToStaticMarkup(
+      createElement(Scoreboard, {
+        match: null,
+        ballsNewestFirst: [
+          {
+            type: 'ball',
+            seq: 500,
+            innings: 2,
+            over: 19,
+            ball: 4,
+            batter: 'K. Rahul',
+            bowler: 'M. Starc',
+            runs: 0,
+            extras: 0,
+            extraType: null,
+            wicket: true,
+            commentary: null,
+            createdAt: '2026-12-28T12:00:00.000Z',
+            score: { runs: 158, wickets: 10, overs: '18.4', runRate: 8.46 },
+          },
+        ],
+        status: 'live',
+        isLoading: false,
+      }),
+    );
+    expect(inningsCompleteScoreHtml).toContain('Innings 2 complete');
+    expect(inningsCompleteScoreHtml).toContain('Final over 19');
   });
 });

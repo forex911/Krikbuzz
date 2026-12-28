@@ -178,8 +178,17 @@ function deriveScoreSummary(
     runRate: 0,
   };
   const activeInnings = latestBall?.innings ?? match?.currentInnings ?? 1;
+  const legalBallsBowled = parseOversToLegalBalls(score.overs);
+  const completedOvers = Math.floor(legalBallsBowled / 6);
+  const inningsEndedOnBoundary =
+    legalBallsBowled > 0 &&
+    legalBallsBowled % 6 === 0 &&
+    (match?.status === 'finished' ||
+      score.wickets >= 10 ||
+      legalBallsBowled >= 120);
   const activeOver =
-    latestBall?.over ?? Math.floor(Number(score.overs)) + 1;
+    latestBall?.over ??
+    (inningsEndedOnBoundary ? completedOvers : Math.min(20, completedOvers + 1));
   const { batting } = deriveBattingBowling(match, activeInnings);
   const battingName = formatTeamDisplayName(batting);
   const chasingTarget =
@@ -189,7 +198,6 @@ function deriveScoreSummary(
       activeInnings === match.currentInnings
       ? match.target
       : null;
-  const legalBallsBowled = parseOversToLegalBalls(score.overs);
   const runsNeeded =
     chasingTarget !== null ? Math.max(0, chasingTarget - score.runs) : null;
   const ballsRemaining = Math.max(0, 120 - legalBallsBowled);
@@ -279,6 +287,37 @@ export function ScoreCard({
     bowlerName ?? match?.bowler ?? latestBall?.bowler ?? '—';
   const displayExtras = extrasCount ?? match?.extras ?? 0;
 
+  if (isLoading && !match && ballsNewestFirst.length === 0) {
+    return (
+      <section
+        aria-busy="true"
+        aria-label="Loading live score"
+        className="flex flex-1 flex-col items-center justify-between gap-4 rounded-[28px] bg-[var(--violet)] px-4 py-5 text-[var(--white)] md:h-full md:rounded-[32px] lg:gap-5 lg:px-8 lg:py-[30px]"
+      >
+        <div className="flex w-full items-end justify-between gap-3">
+          <div className="space-y-2">
+            <div className="hidden h-5 w-28 animate-pulse rounded bg-[var(--violet-deep)] motion-reduce:animate-none lg:block" />
+            <div className="h-14 w-36 animate-pulse rounded-[16px] bg-[var(--violet-deep)] motion-reduce:animate-none lg:h-24 lg:w-52" />
+          </div>
+          <div className="space-y-2">
+            <div className="h-4 w-28 animate-pulse rounded bg-[var(--violet-deep)] motion-reduce:animate-none" />
+            <div className="h-4 w-24 animate-pulse rounded bg-[var(--violet-deep)] motion-reduce:animate-none" />
+          </div>
+        </div>
+        <div className="h-[268px] w-[268px] animate-pulse rounded-full bg-[var(--violet-deep)] motion-reduce:animate-none lg:h-[340px] lg:w-[340px]" />
+        <div className="hidden w-full grid-cols-2 gap-3 lg:grid">
+          <div className="h-[70px] animate-pulse rounded-[18px] bg-[var(--violet-deep)] motion-reduce:animate-none" />
+          <div className="h-[70px] animate-pulse rounded-[18px] bg-[var(--violet-deep)] motion-reduce:animate-none" />
+        </div>
+      </section>
+    );
+  }
+
+  const legalBallsThisInnings = parseOversToLegalBalls(score.overs);
+  const isInningsComplete =
+    Boolean(latestBall) &&
+    (score.wickets >= 10 || legalBallsThisInnings >= 120);
+
   return (
     <section
       aria-label="Live score"
@@ -339,16 +378,25 @@ export function ScoreCard({
 
       {/* Caption under ring */}
       <p className="hidden text-center text-[14px] text-[var(--violet-text)] lg:block">
-        Over {activeOver}: {thisOverRuns}{' '}
-        {thisOverRuns === 1 ? 'run' : 'runs'} so far. Tap any ball to relive it.
+        {isInningsComplete
+          ? `Innings ${activeInnings} complete · Final over ${activeOver} (${thisOverRuns} ${thisOverRuns === 1 ? 'run' : 'runs'}).`
+          : `Over ${activeOver}: ${thisOverRuns} ${thisOverRuns === 1 ? 'run' : 'runs'} so far. Tap any ball to relive it.`}
       </p>
       <p className="text-center text-[13px] lg:hidden">
-        <strong className="font-bold text-[var(--white)]">
-          {displayStriker}
-        </strong>{' '}
-        <span className="text-[var(--violet-text)]">
-          is on strike. Tap a ball to relive it.
-        </span>
+        {isInningsComplete ? (
+          <span className="text-[var(--violet-text)]">
+            Innings {activeInnings} complete · Final over {activeOver}.
+          </span>
+        ) : (
+          <>
+            <strong className="font-bold text-[var(--white)]">
+              {displayStriker}
+            </strong>{' '}
+            <span className="text-[var(--violet-text)]">
+              is on strike. Tap a ball to relive it.
+            </span>
+          </>
+        )}
       </p>
 
       {/* Desktop Batter Cards + Bowler/Extras line */}

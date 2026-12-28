@@ -145,17 +145,20 @@ export function ChatPanel({
             ))}
           </div>
         ) : loadError && messages.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-[16px] bg-[var(--raised)] p-4 text-center">
-            <p className="text-[15px] font-semibold text-[var(--white)]">
+          <div
+            data-surface="light"
+            className="flex flex-1 flex-col items-center justify-center rounded-[16px] bg-[var(--white)] p-4 text-center text-[var(--night)]"
+          >
+            <p className="text-[14px] font-bold text-[var(--night)]">
               {loadError}
             </p>
             <button
               type="button"
               onClick={onRetryLoad}
-              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--lime)] px-5 py-2 text-xs font-bold text-[var(--night)] transition"
+              className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--night)] px-5 py-2 text-xs font-bold text-[var(--white)] transition"
             >
               <RefreshIcon className="h-4 w-4" />
-              <span>Retry</span>
+              <span>Try again</span>
             </button>
           </div>
         ) : messages.length === 0 ? (

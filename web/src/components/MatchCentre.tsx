@@ -67,6 +67,7 @@ import { AskPanel } from './AskPanel';
 import { AuthModal } from './AuthModal';
 import { BallFeed } from './BallFeed';
 import { ChatPanel } from './ChatPanel';
+import { AlertCircleIcon, RefreshIcon } from './Icons';
 import { MatchPulse } from './MatchPulse';
 import { LeaderboardSection, PredictPanel } from './PredictPanel';
 import { ArenaHeader, CompactScoreBar, ScoreCard } from './Scoreboard';
@@ -1007,6 +1008,11 @@ export function MatchCentre() {
       ? extrasState.extras
       : match?.extras;
 
+  const showInitialLoadError =
+    Boolean(loadError) && !match && allBallsNewestFirst.length === 0;
+  const isInitialCardLoading =
+    isLoading && !match && allBallsNewestFirst.length === 0;
+
   return (
     <div
       className={
@@ -1041,6 +1047,33 @@ export function MatchCentre() {
             : 'mx-auto w-full max-w-[1360px] px-3 pb-[calc(96px+env(safe-area-inset-bottom,0px))] outline-none md:px-8 md:pb-8'
         }
       >
+        {showInitialLoadError ? (
+          <section
+            role="alert"
+            data-surface="light"
+            data-testid="match-error-card"
+            className="mx-auto mt-2 max-w-xl rounded-[28px] bg-[var(--white)] p-6 text-center text-[var(--night)] md:rounded-[32px] md:p-8"
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--red)] text-[var(--white)]">
+              <AlertCircleIcon className="h-6 w-6" />
+            </div>
+            <h2 className="font-display mt-3 text-[24px] font-bold text-[var(--night)]">
+              Unable to load match
+            </h2>
+            <p className="mt-1.5 text-[15px] text-[var(--muted-ink)]">
+              {loadError}
+            </p>
+            <button
+              type="button"
+              onClick={() => setRetryCounter((n) => n + 1)}
+              className="mt-5 inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[var(--night)] px-6 py-2.5 text-sm font-bold text-[var(--white)] transition"
+            >
+              <RefreshIcon className="h-4 w-4" />
+              <span>Try again</span>
+            </button>
+          </section>
+        ) : (
+        <>
         <div className="md:flex md:flex-wrap md:items-stretch md:gap-5">
           {/* Column 1: ScoreCard (visible on desktop/tablet always; on phone only in Live tab) */}
           <div
@@ -1086,6 +1119,7 @@ export function MatchCentre() {
                 setLeaderboardRetryCounter((n) => n + 1)
               }
               showLeaderboard={false}
+              isLoading={isInitialCardLoading}
             />
             <MatchPulse
               ballsNewestFirst={allBallsNewestFirst}
@@ -1131,11 +1165,10 @@ export function MatchCentre() {
                           'side-tab',
                         )
                       }
-                      className={`h-[44px] rounded-full px-2 text-sm font-bold transition ${
-                        selected
-                          ? 'bg-[var(--white)] text-[var(--night)]'
-                          : 'bg-[var(--raised)] text-[var(--white)] hover:opacity-90'
-                      }`}
+                      className={`h-[44px] rounded-full px-2 text-sm font-bold transition ${selected
+                        ? 'bg-[var(--white)] text-[var(--night)]'
+                        : 'bg-[var(--raised)] text-[var(--white)] hover:opacity-90'
+                        }`}
                     >
                       {tab.label}
                     </button>
@@ -1235,6 +1268,7 @@ export function MatchCentre() {
                 setLeaderboardRetryCounter((n) => n + 1)
               }
               showLeaderboard={false}
+              isLoading={isInitialCardLoading}
             />
           </div>
         )}
@@ -1348,6 +1382,8 @@ export function MatchCentre() {
             )}
           </div>
         )}
+        </>
+        )}
       </main>
 
       {/* Phone fixed bottom navigation bar (< 768px) */}
@@ -1381,11 +1417,10 @@ export function MatchCentre() {
                     'mobile-tab',
                   )
                 }
-                className={`h-[48px] rounded-[24px] text-center text-sm transition ${
-                  selected
-                    ? 'bg-[var(--white)] font-bold text-[var(--night)]'
-                    : 'bg-transparent font-semibold text-[var(--white)] hover:bg-[var(--raised)]'
-                }`}
+                className={`h-[48px] rounded-[24px] text-center text-sm transition ${selected
+                  ? 'bg-[var(--white)] font-bold text-[var(--night)]'
+                  : 'bg-transparent font-semibold text-[var(--white)] hover:bg-[var(--raised)]'
+                  }`}
               >
                 {tab.label}
               </button>

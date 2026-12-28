@@ -37,6 +37,7 @@ interface PredictPanelProps {
   leaderboardError: string | null;
   onRetryLeaderboard: () => void;
   showLeaderboard?: boolean;
+  isLoading?: boolean;
 }
 
 const BUCKET_OPTIONS: ReadonlyArray<{
@@ -123,17 +124,20 @@ export function LeaderboardSection({
           ))}
         </div>
       ) : leaderboardError ? (
-        <div className="mt-3 rounded-[16px] bg-[var(--raised)] p-4 text-center">
-          <p className="text-[15px] font-semibold text-[var(--white)]">
+        <div
+          data-surface="light"
+          className="mt-3 rounded-[16px] bg-[var(--white)] p-4 text-center text-[var(--night)]"
+        >
+          <p className="text-[14px] font-bold text-[var(--night)]">
             {leaderboardError}
           </p>
           <button
             type="button"
             onClick={onRetryLeaderboard}
-            className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--lime)] px-5 py-2 text-xs font-bold text-[var(--night)] transition"
+            className="mt-3 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--night)] px-5 py-2 text-xs font-bold text-[var(--white)] transition"
           >
             <RefreshIcon className="h-4 w-4" />
-            <span>Retry</span>
+            <span>Try again</span>
           </button>
         </div>
       ) : leaderboard.length === 0 ? (
@@ -202,7 +206,30 @@ export function PredictPanel({
   leaderboardError,
   onRetryLeaderboard,
   showLeaderboard = true,
+  isLoading = false,
 }: PredictPanelProps) {
+  if (isLoading && ballsNewestFirst.length === 0) {
+    return (
+      <section
+        aria-busy="true"
+        aria-label="Loading predictions"
+        data-surface="light"
+        className="rounded-[28px] bg-[var(--lime)] p-4 text-[var(--night)] lg:rounded-[32px] lg:p-[28px]"
+      >
+        <div className="h-4 w-24 animate-pulse rounded bg-[var(--white)] motion-reduce:animate-none" />
+        <div className="mt-3 h-9 w-56 animate-pulse rounded bg-[var(--white)] motion-reduce:animate-none" />
+        <div className="mt-4 grid grid-cols-3 gap-2 lg:gap-[10px]">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-[62px] animate-pulse rounded-[18px] bg-[var(--white)] motion-reduce:animate-none lg:h-[96px] lg:rounded-[22px]"
+            />
+          ))}
+        </div>
+        <div className="mt-4 h-[46px] animate-pulse rounded-full bg-[var(--white)] motion-reduce:animate-none lg:h-[54px]" />
+      </section>
+    );
+  }
   const currentOpenSubmission = userPredictions.find(
     (p) => p.innings === openOver.innings && p.over === openOver.overNo,
   );
