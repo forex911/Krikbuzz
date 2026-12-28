@@ -132,6 +132,11 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
         bowlingTeam: 'AUS',
         score: { runs: 0, wickets: 0, overs: '0.0', runRate: 0 },
         openOver: { innings: 1, overNo: 1 },
+        striker: 'R. Sharma',
+        nonStriker: 'S. Gill',
+        bowler: 'M. Starc',
+        extras: 0,
+        target: null,
       },
     });
 
@@ -286,5 +291,79 @@ describe('Module 3 contract: matches, /balls?since=, /simulate, restart resume, 
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it('returns live striker, nonStriker, bowler, current-innings extras, and chasing target on match detail', async () => {
+    const matchId = await createTestMatch('m3-target');
+    const app = createApp({
+      webOrigin: 'http://localhost:3000',
+      checkDbHealth: () => checkDbHealth(pool),
+      db: pool,
+      jwtSecret,
+      ballsService: createBallsService({ pool }),
+      predictionsService: createPredictionsService({ pool }),
+      chatService: createChatService({ db: pool, llmAdapter: offlineLlm }),
+      aiService: createAiService({
+        db: pool,
+        llmAdapter: offlineLlm,
+        broadcastCommentary: () => undefined,
+      }),
+    });
+
+    await pool.query(
+      `INSERT INTO balls (
+         match_id, seq, innings, over_no, ball_no, batter, non_striker, bowler,
+         runs_bat, extras, extra_type, is_wicket, wicket_type,
+         innings_runs, innings_wickets, innings_legal_balls
+       ) VALUES (
+         $1, 1, 1, 20, 6, 'R. Sharma', 'S. Gill', 'M. Starc',
+         2, 1, 'noball', false, null,
+         145, 8, 120
+       )`,
+      [matchId],
+    );
+    await pool.query(`UPDATE matches SET last_seq = 1 WHERE id = $1`, [matchId]);
+
+    const inn1Res = await request(app).get(`/api/matches/${matchId}`);
+    expect(inn1Res.status).toBe(200);
+    expect(inn1Res.body).toMatchObject({
+      match: {
+        currentInnings: 1,
+        battingTeam: 'IND',
+        extras: 1,
+        target: null,
+        striker: 'R. Sharma',
+        nonStriker: 'S. Gill',
+        bowler: 'M. Starc',
+      },
+    });
+
+    // Bowl innings 2 ball 1 (wide, 1 extra) and ball 2 (1 legal run -> strike rotates to D. Warner)
+    await pool.query(
+      `INSERT INTO balls (
+         match_id, seq, innings, over_no, ball_no, batter, non_striker, bowler,
+         runs_bat, extras, extra_type, is_wicket, wicket_type,
+         innings_runs, innings_wickets, innings_legal_balls
+       ) VALUES
+       ($1, 2, 2, 1, 1, 'T. Head', 'D. Warner', 'J. Bumrah', 0, 2, 'wide', false, null, 2, 0, 0),
+       ($1, 3, 2, 1, 1, 'D. Warner', 'T. Head', 'J. Bumrah', 1, 0, null, false, null, 3, 0, 1)`,
+      [matchId],
+    );
+    await pool.query(`UPDATE matches SET last_seq = 3 WHERE id = $1`, [matchId]);
+
+    const inn2Res = await request(app).get(`/api/matches/${matchId}`);
+    expect(inn2Res.status).toBe(200);
+    expect(inn2Res.body).toMatchObject({
+      match: {
+        currentInnings: 2,
+        battingTeam: 'AUS',
+        bowlingTeam: 'IND',
+        extras: 2,
+        target: 146,
+        striker: 'T. Head',
+        nonStriker: 'D. Warner',
+        bowler: 'J. Bumrah',
+      },
+    });
   });
 });

@@ -19,16 +19,22 @@ import {
   type AuthResponse,
 } from '@/lib/api';
 import {
+  advanceExtrasFromBall,
   advanceOpenOverFromBall,
   advanceOpenOverFromMatch,
   attachCommentaryToMap,
   buildLiveAnnouncement,
   computeInitialSince,
   computeResumeReplayPlan,
+  deriveCreaseAfterBall,
   isSameOpenOver,
   mergeBallIntoMap,
   resolvePredictNoticeText,
   toBallsNewestFirst,
+  updateCreaseFromMatch,
+  updateExtrasFromMatch,
+  type CreaseState,
+  type ExtrasState,
   type OpenOverState,
   type ScopedPredictNotice,
 } from '@/lib/ballStore';
@@ -60,6 +66,7 @@ import { AskPanel } from './AskPanel';
 import { AuthModal } from './AuthModal';
 import { BallFeed } from './BallFeed';
 import { ChatPanel } from './ChatPanel';
+import { BroadcastIcon } from './Icons';
 import { PredictPanel } from './PredictPanel';
 import { Scoreboard } from './Scoreboard';
 
@@ -110,6 +117,8 @@ export function MatchCentre() {
   const [openOverState, setOpenOverState] = useState<OpenOverState | null>(
     null,
   );
+  const [creaseState, setCreaseState] = useState<CreaseState | null>(null);
+  const [extrasState, setExtrasState] = useState<ExtrasState | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(true);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
@@ -149,34 +158,53 @@ export function MatchCentre() {
   const frozenCutoffRef = useRef<number | null>(null);
   const feedPaneRef = useRef<HTMLDivElement | null>(null);
   const openOverStateRef = useRef<OpenOverState | null>(null);
+  const creaseStateRef = useRef<CreaseState | null>(null);
+  const extrasStateRef = useRef<ExtrasState | null>(null);
   const pendingAuthActionRef = useRef<PendingAuthAction | null>(null);
   const lastOverMarkerRef = useRef<{ innings: number; over: number } | null>(
     null,
   );
 
+  const applyMatchSnapshot = useCallback((updated: MatchDetail) => {
+    setMatch(updated);
+
+    const prevOpen = openOverStateRef.current;
+    const nextOpen = advanceOpenOverFromMatch(
+      prevOpen,
+      updated.lastSeq,
+      updated.openOver,
+    );
+    openOverStateRef.current = nextOpen;
+    setOpenOverState(nextOpen);
+    if (!prevOpen || !isSameOpenOver(prevOpen.openOver, nextOpen.openOver)) {
+      setPredictNotice((prev) =>
+        prev?.forOver && !isSameOpenOver(prev.forOver, nextOpen.openOver)
+          ? null
+          : prev,
+      );
+    }
+
+    const nextCrease = updateCreaseFromMatch(creaseStateRef.current, updated);
+    if (nextCrease !== creaseStateRef.current) {
+      creaseStateRef.current = nextCrease;
+      setCreaseState(nextCrease);
+    }
+
+    const nextExtras = updateExtrasFromMatch(extrasStateRef.current, updated);
+    if (nextExtras !== extrasStateRef.current) {
+      extrasStateRef.current = nextExtras;
+      setExtrasState(nextExtras);
+    }
+  }, []);
+
   const refreshMatchState = useCallback(async () => {
     try {
       const updated = await fetchDemoMatch();
-      setMatch(updated);
-      const prevOpen = openOverStateRef.current;
-      const nextOpen = advanceOpenOverFromMatch(
-        prevOpen,
-        updated.lastSeq,
-        updated.openOver,
-      );
-      openOverStateRef.current = nextOpen;
-      setOpenOverState(nextOpen);
-      if (!prevOpen || !isSameOpenOver(prevOpen.openOver, nextOpen.openOver)) {
-        setPredictNotice((prev) =>
-          prev?.forOver && !isSameOpenOver(prev.forOver, nextOpen.openOver)
-            ? null
-            : prev,
-        );
-      }
+      applyMatchSnapshot(updated);
     } catch {
       // Silent background refresh failure; live balls keep flowing.
     }
-  }, []);
+  }, [applyMatchSnapshot]);
 
   const refreshLeaderboardState = useCallback(async () => {
     try {
@@ -287,25 +315,7 @@ export function MatchCentre() {
         const initialMatch = await fetchDemoMatch(controller.signal);
         if (!active) return;
 
-        setMatch(initialMatch);
-        const prevOpen = openOverStateRef.current;
-        const initialOpen = advanceOpenOverFromMatch(
-          prevOpen,
-          initialMatch.lastSeq,
-          initialMatch.openOver,
-        );
-        openOverStateRef.current = initialOpen;
-        setOpenOverState(initialOpen);
-        if (
-          !prevOpen ||
-          !isSameOpenOver(prevOpen.openOver, initialOpen.openOver)
-        ) {
-          setPredictNotice((prev) =>
-            prev?.forOver && !isSameOpenOver(prev.forOver, initialOpen.openOver)
-              ? null
-              : prev,
-          );
-        }
+        applyMatchSnapshot(initialMatch);
         const startSince = computeInitialSince(initialMatch.lastSeq);
         highestSeqRef.current = startSince;
         seenSeqsRef.current.clear();
@@ -325,22 +335,7 @@ export function MatchCentre() {
               if (!active) {
                 return { sinceSeq: highestSeqRef.current };
               }
-              setMatch(updated);
-              const prevOpen = openOverStateRef.current;
-              const nextOpen = advanceOpenOverFromMatch(
-                prevOpen,
-                updated.lastSeq,
-                updated.openOver,
-              );
-              openOverStateRef.current = nextOpen;
-              setOpenOverState(nextOpen);
-              if (!prevOpen || !isSameOpenOver(prevOpen.openOver, nextOpen.openOver)) {
-                setPredictNotice((prev) =>
-                  prev?.forOver && !isSameOpenOver(prev.forOver, nextOpen.openOver)
-                    ? null
-                    : prev,
-                );
-              }
+              applyMatchSnapshot(updated);
 
               const plan = computeResumeReplayPlan(
                 highestSeqRef.current,
@@ -385,6 +380,20 @@ export function MatchCentre() {
               }
 
               setBallsBySeq((prev) => mergeBallIntoMap(prev, message).next);
+
+              const prevCrease = creaseStateRef.current;
+              const nextCrease = deriveCreaseAfterBall(prevCrease, message);
+              if (nextCrease !== prevCrease) {
+                creaseStateRef.current = nextCrease;
+                setCreaseState(nextCrease);
+              }
+
+              const prevExtras = extrasStateRef.current;
+              const nextExtras = advanceExtrasFromBall(prevExtras, message);
+              if (nextExtras !== prevExtras) {
+                extrasStateRef.current = nextExtras;
+                setExtrasState(nextExtras);
+              }
 
               const currentOpen = openOverStateRef.current;
               if (currentOpen) {
@@ -437,8 +446,15 @@ export function MatchCentre() {
               };
 
               if (
-                !meta.isReplay &&
-                (completedOverEnded || inningsChanged || skippedOverEnd || inningsEnded)
+                (!meta.isReplay &&
+                  (completedOverEnded ||
+                    inningsChanged ||
+                    skippedOverEnd ||
+                    inningsEnded ||
+                    message.wicket)) ||
+                (meta.isReplay &&
+                  message.wicket &&
+                  message.seq > (creaseStateRef.current?.seq ?? 0))
               ) {
                 void refreshMatchState();
               }
@@ -477,6 +493,7 @@ export function MatchCentre() {
   }, [
     retryCounter,
     refreshMatchState,
+    applyMatchSnapshot,
     refreshChatState,
     refreshLeaderboardState,
   ]);
@@ -948,6 +965,36 @@ export function MatchCentre() {
     }
   };
 
+  const handleSelectNavSection = (section: 'match' | 'predict' | 'ask'): void => {
+    if (section === 'match') {
+      setMobileTab('feed');
+      handleJumpToLatest();
+      return;
+    }
+    if (section === 'predict') {
+      setMobileTab('predict');
+      setSideTab('predict');
+      return;
+    }
+    setMobileTab('ask');
+    setSideTab('ask');
+  };
+
+  const latestFeedSeq = allBallsNewestFirst[0]?.seq ?? 0;
+  const latestDisplaySeq = Math.max(match?.lastSeq ?? 0, latestFeedSeq);
+  const activeNavSection: 'match' | 'predict' | 'ask' =
+    sideTab === 'ask' || mobileTab === 'ask'
+      ? 'ask'
+      : sideTab === 'predict' || mobileTab === 'predict'
+        ? 'predict'
+        : 'match';
+  const displayExtras =
+    extrasState &&
+    match &&
+    extrasState.innings === (allBallsNewestFirst[0]?.innings ?? match.currentInnings)
+      ? extrasState.extras
+      : match?.extras;
+
   return (
     <div
       className={
@@ -963,67 +1010,96 @@ export function MatchCentre() {
         Skip to match content
       </a>
 
-      {/* Sticky header: compact scoreboard + mobile tab bar */}
-      <div className="sticky top-0 z-30 shrink-0 bg-[var(--bg-card)] shadow-[var(--shadow-sticky)]">
-        <div className="mx-auto max-w-6xl">
-          <Scoreboard
-            match={match}
-            ballsNewestFirst={allBallsNewestFirst}
-            status={connectionStatus}
-            isLoading={isLoading}
-            user={authSession?.user ?? null}
-            onOpenAuth={handleOpenAuth}
-            onLogout={handleLogout}
-          />
+      <Scoreboard
+        match={match}
+        ballsNewestFirst={allBallsNewestFirst}
+        status={connectionStatus}
+        isLoading={isLoading}
+        strikerName={creaseState?.striker ?? match?.striker}
+        nonStrikerName={creaseState?.nonStriker ?? match?.nonStriker}
+        bowlerName={creaseState?.bowler ?? match?.bowler}
+        extrasCount={displayExtras}
+        compactMobile={isViewportPinnedMobileTab}
+        activeNavSection={activeNavSection}
+        onSelectNavSection={handleSelectNavSection}
+        user={authSession?.user ?? null}
+        onOpenAuth={handleOpenAuth}
+        onLogout={handleLogout}
+      />
 
-          <nav
-            aria-label="Match sections"
-            className="border-b border-[var(--border-default)] bg-[var(--bg-card)] lg:hidden"
-          >
-            <div role="tablist" className="grid grid-cols-4">
-              {MOBILE_TABS.map((tab) => {
-                const selected = mobileTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    id={`mobile-tab-${tab.id}`}
-                    role="tab"
-                    type="button"
-                    aria-selected={selected}
-                    aria-controls={`mobile-panel-${tab.id}`}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => selectMobileTab(tab.id)}
-                    onKeyDown={(e) =>
-                      handleTabKeyDown(
-                        e,
-                        MOBILE_TABS,
-                        mobileTab,
-                        selectMobileTab,
-                        'mobile-tab',
-                      )
-                    }
-                    className={`min-h-[44px] border-b-2 px-2 py-2 text-center text-sm font-semibold transition ${selected
-                      ? 'border-[var(--primary)] text-[var(--primary)]'
-                      : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        </div>
+      {/* Delivery sequence telemetry bar (clean status only, no mock debug buttons) */}
+      <div
+        className={
+          isViewportPinnedMobileTab
+            ? 'mx-auto hidden w-full max-w-6xl shrink-0 items-center justify-between gap-2 px-3 pt-2 pb-0.5 text-xs text-[var(--text-secondary)] sm:px-4 lg:flex'
+            : 'mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between gap-2 px-3 pt-2 pb-0.5 text-xs text-[var(--text-secondary)] sm:px-4'
+        }
+      >
+        <span className="tabular-score inline-flex items-center gap-1.5 font-semibold">
+          <BroadcastIcon className="h-3.5 w-3.5 text-[var(--primary)]" />
+          <span data-testid="delivery-seq">
+            Delivery #{latestDisplaySeq}
+          </span>
+          {(creaseState?.bowler ?? match?.bowler) && (
+            <span className="text-[var(--text-secondary)]">
+              · {creaseState?.bowler ?? match?.bowler} bowling
+            </span>
+          )}
+        </span>
+        {pendingNewCount > 0 && (
+          <span className="font-semibold text-[var(--primary)]">
+            {pendingNewCount} new above
+          </span>
+        )}
       </div>
+
+      {/* Mobile section tabs (pinned right below sticky header while scrolling) */}
+      <nav
+        aria-label="Match sections"
+        className="sticky top-14 z-20 shrink-0 border-y border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-sticky)] lg:hidden"
+      >
+        <div role="tablist" className="mx-auto grid max-w-6xl grid-cols-4">
+          {MOBILE_TABS.map((tab) => {
+            const selected = mobileTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={`mobile-tab-${tab.id}`}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                aria-controls={`mobile-panel-${tab.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => selectMobileTab(tab.id)}
+                onKeyDown={(e) =>
+                  handleTabKeyDown(
+                    e,
+                    MOBILE_TABS,
+                    mobileTab,
+                    selectMobileTab,
+                    'mobile-tab',
+                  )
+                }
+                className={`min-h-[44px] border-b-2 px-2 py-2 text-center text-sm font-semibold transition ${selected
+                  ? 'border-[var(--primary)] text-[var(--primary)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Main layout: pinned full-viewport height for mobile Chat/Ask, natural scroll for Feed/Predict */}
       <main
         id="main-content"
         tabIndex={-1}
-        className={`mx-auto w-full max-w-6xl px-3 outline-none sm:px-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6 lg:px-4 lg:py-4 ${
+        className={`mx-auto w-full max-w-6xl px-3 outline-none sm:px-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-5 lg:px-4 lg:py-3 ${
           isViewportPinnedMobileTab
-            ? 'flex min-h-0 flex-1 flex-col pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-            : 'py-4'
+            ? 'flex min-h-0 flex-1 flex-col pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            : 'py-3'
         }`}
       >
         <div

@@ -32,9 +32,31 @@
   --status-warn-border: #FDE68A;
 
   /* Soft elevation & structural tokens */
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-sticky: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-sticky: 0 2px 8px rgba(15, 23, 42, 0.08);
   --scrim-modal: rgba(15, 23, 42, 0.52);
+
+  /* Night Stadium Broadcast header & hero tokens */
+  --bg-nav: #0F172A;
+  --nav-border: #1E293B;
+  --nav-text: #F8FAFC;
+  --nav-muted: #CBD5E1;
+  --nav-pill-bg: #1E293B;
+
+  --hero-bg: #0A1628;
+  --hero-text: #FFFFFF;
+  --hero-muted: #CBD5E1;
+  --hero-divider: rgba(148, 163, 184, 0.35);
+
+  --accent-lime: #A3E635;
+  --accent-lime-hover: #BEF264;
+  --accent-lime-ink: #0F172A;
+
+  --live-pill-bg: #DC2626;
+  --live-pill-ink: #FFFFFF;
+  --slot-border: #CBD5E1;
+  --points-pill-bg: #F3E8FF;
+  --points-pill-ink: #6D28D9;
 }
 
 @theme inline {
@@ -48,6 +70,16 @@
 
 .tabular-score {
   font-variant-numeric: tabular-nums;
+}
+
+.hero-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(10, 22, 40, 0.98) 0%,
+    rgba(10, 22, 40, 0.92) 44%,
+    rgba(10, 22, 40, 0.64) 68%,
+    rgba(10, 22, 40, 0.16) 100%
+  );
 }
 
 .no-scrollbar {

@@ -16,6 +16,8 @@ export interface MatchRow {
 export interface MatchWithLatestBall {
   match: MatchRow;
   lastBall: BallSnapshot | null;
+  extras: number;
+  prevInningsRuns: number | null;
 }
 
 interface MatchJoinRow {
@@ -39,6 +41,8 @@ interface MatchJoinRow {
   lbInningsRuns: number | null;
   lbInningsWickets: number | null;
   lbInningsLegalBalls: number | null;
+  inningsExtras: number | null;
+  prevInningsRuns: number | null;
 }
 
 export interface MatchesDb {
@@ -58,6 +62,9 @@ function mapJoinRow(row: MatchJoinRow): MatchWithLatestBall {
     lastSeq: row.lastSeq,
   };
 
+  const extras = row.inningsExtras ?? 0;
+  const prevInningsRuns = row.prevInningsRuns ?? null;
+
   if (
     row.lbInnings === null ||
     row.lbOverNo === null ||
@@ -72,11 +79,13 @@ function mapJoinRow(row: MatchJoinRow): MatchWithLatestBall {
     row.lbInningsWickets === null ||
     row.lbInningsLegalBalls === null
   ) {
-    return { match, lastBall: null };
+    return { match, lastBall: null, extras, prevInningsRuns };
   }
 
   return {
     match,
+    extras,
+    prevInningsRuns,
     lastBall: {
       innings: row.lbInnings,
       overNo: row.lbOverNo,
@@ -117,7 +126,27 @@ const SELECT_MATCH_WITH_LATEST_BALL = `
     lb.wicket_type AS "lbWicketType",
     lb.innings_runs AS "lbInningsRuns",
     lb.innings_wickets AS "lbInningsWickets",
-    lb.innings_legal_balls AS "lbInningsLegalBalls"
+    lb.innings_legal_balls AS "lbInningsLegalBalls",
+    COALESCE(
+      (
+        SELECT SUM(b.extras)::int
+        FROM balls b
+        WHERE b.match_id = m.id
+          AND b.innings = lb.innings
+      ),
+      0
+    ) AS "inningsExtras",
+    CASE
+      WHEN lb.innings IS NOT NULL AND lb.innings > 1 AND lb.innings % 2 = 0 THEN (
+        SELECT b2.innings_runs
+        FROM balls b2
+        WHERE b2.match_id = m.id
+          AND b2.innings = lb.innings - 1
+        ORDER BY b2.seq DESC
+        LIMIT 1
+      )
+      ELSE NULL
+    END AS "prevInningsRuns"
   FROM matches m
   LEFT JOIN LATERAL (
     SELECT

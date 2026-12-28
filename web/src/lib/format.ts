@@ -112,6 +112,35 @@ export function getThisOverBalls(
     .sort((a, b) => a.seq - b.seq);
 }
 
+export function getThisOverRuns(overBalls: readonly BallMessage[]): number {
+  let total = 0;
+  for (const ball of overBalls) {
+    total += ball.runs;
+  }
+  return total;
+}
+
+export function countThisOverLegalBalls(overBalls: readonly BallMessage[]): number {
+  let legal = 0;
+  for (const ball of overBalls) {
+    if (ball.extraType === null) {
+      legal += 1;
+    }
+  }
+  return legal;
+}
+
+const TEAM_DISPLAY_NAMES: Record<string, string> = {
+  MUM: 'Mumbai Mavericks',
+  DEL: 'Delhi Capitals',
+  IND: 'India',
+  AUS: 'Australia',
+};
+
+export function formatTeamDisplayName(code: string): string {
+  return TEAM_DISPLAY_NAMES[code] ?? code;
+}
+
 const TRAILING_SCORE_SUFFIX_RE =
   /\s*\(\s*\d+\/\d+\s*,\s*\d+(?:\.\d+)?\s*(?:ov)?\.?\s*\)\.?$/i;
 

@@ -287,3 +287,148 @@ export function findHighlightableLeaderboardName(
   // Highlight only when the name maps unambiguously to a single row.
   return matches.length === 1 ? currentUserName : null;
 }
+
+export interface CreaseState {
+  striker: string;
+  nonStriker: string;
+  bowler: string;
+  innings: number;
+  seq: number;
+}
+
+export interface ExtrasState {
+  innings: number;
+  extras: number;
+  seq: number;
+}
+
+export function deriveCreaseFromMatch(match: {
+  lastSeq: number;
+  currentInnings: number;
+  striker?: string;
+  nonStriker?: string;
+  bowler?: string;
+}): CreaseState | null {
+  if (!match.striker || !match.nonStriker) {
+    return null;
+  }
+  return {
+    striker: match.striker,
+    nonStriker: match.nonStriker,
+    bowler: match.bowler ?? '—',
+    innings: match.currentInnings,
+    seq: match.lastSeq,
+  };
+}
+
+export function updateCreaseFromMatch(
+  current: CreaseState | null,
+  match: {
+    lastSeq: number;
+    currentInnings: number;
+    striker?: string;
+    nonStriker?: string;
+    bowler?: string;
+  },
+): CreaseState | null {
+  const fromMatch = deriveCreaseFromMatch(match);
+  if (!fromMatch) {
+    return current;
+  }
+  if (!current || fromMatch.seq >= current.seq) {
+    return fromMatch;
+  }
+  return current;
+}
+
+export function deriveCreaseAfterBall(
+  prev: CreaseState | null,
+  ball: BallMessage,
+): CreaseState {
+  if (prev && ball.seq <= prev.seq) {
+    return prev;
+  }
+
+  let striker = ball.batter;
+  let nonStriker = '—';
+  if (prev && prev.innings === ball.innings) {
+    if (prev.striker === ball.batter) {
+      nonStriker = prev.nonStriker;
+    } else if (prev.nonStriker === ball.batter) {
+      nonStriker = prev.striker;
+    } else {
+      nonStriker = prev.nonStriker;
+    }
+  }
+
+  const legalBalls = parseOversToLegalBalls(ball.score.overs);
+  const inningsEnded = legalBalls >= 120 || ball.score.wickets >= 10;
+
+  if (inningsEnded || ball.wicket) {
+    return {
+      striker,
+      nonStriker,
+      bowler: ball.bowler,
+      innings: ball.innings,
+      seq: ball.seq,
+    };
+  }
+
+  const crossedRuns =
+    ball.extraType === 'wide'
+      ? Math.max(0, ball.extras - 1)
+      : Math.max(0, ball.runs - ball.extras);
+
+  if (crossedRuns % 2 === 1 && nonStriker !== '—') {
+    [striker, nonStriker] = [nonStriker, striker];
+  }
+
+  const overEnded =
+    ball.extraType === null && legalBalls > 0 && legalBalls % 6 === 0;
+  if (overEnded && nonStriker !== '—') {
+    [striker, nonStriker] = [nonStriker, striker];
+  }
+
+  return {
+    striker,
+    nonStriker,
+    bowler: ball.bowler,
+    innings: ball.innings,
+    seq: ball.seq,
+  };
+}
+
+export function updateExtrasFromMatch(
+  current: ExtrasState | null,
+  match: {
+    lastSeq: number;
+    currentInnings: number;
+    extras?: number;
+  },
+): ExtrasState {
+  const matchExtras = match.extras ?? 0;
+  if (!current || match.lastSeq >= current.seq) {
+    return {
+      innings: match.currentInnings,
+      extras: matchExtras,
+      seq: match.lastSeq,
+    };
+  }
+  return current;
+}
+
+export function advanceExtrasFromBall(
+  current: ExtrasState | null,
+  ball: BallMessage,
+): ExtrasState {
+  if (current && ball.seq <= current.seq) {
+    return current;
+  }
+  const baseExtras =
+    current && current.innings === ball.innings ? current.extras : 0;
+  return {
+    innings: ball.innings,
+    extras: baseExtras + ball.extras,
+    seq: ball.seq,
+  };
+}

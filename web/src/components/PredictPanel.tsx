@@ -14,7 +14,7 @@ import type {
   PredictionBucket,
   PublicUser,
 } from '@/lib/types';
-import { AlertCircleIcon, RefreshIcon } from './Icons';
+import { AlertCircleIcon, RefreshIcon, TargetIcon, TrophyIcon } from './Icons';
 
 interface PredictPanelProps {
   openOver: OpenOver;
@@ -97,7 +97,7 @@ export function PredictPanel({
   return (
     <div className="space-y-4">
       {/* Current Open Over Prediction Card */}
-      <section className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]">
+      <section className="rounded-[16px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]">
         {(connectionStatus === 'offline' ||
           connectionStatus === 'reconnecting') && (
             <p
@@ -118,20 +118,33 @@ export function PredictPanel({
           )}
 
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
-              Over {openOver.overNo} Prediction
-            </h2>
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
-              Innings {openOver.innings} · Next unstarted over
-            </p>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--points-pill-bg)] text-[var(--points-pill-ink)]"
+            >
+              <TargetIcon className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
+                  Over {openOver.overNo} Prediction
+                </h2>
+                <span className="rounded-full bg-[var(--points-pill-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--points-pill-ink)]">
+                  +10 pts
+                </span>
+              </div>
+              <p className="text-xs font-medium text-[var(--text-secondary)]">
+                Innings {openOver.innings} · Next unstarted over
+              </p>
+            </div>
           </div>
           {currentOpenSubmission ? (
-            <span className="rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
+            <span className="shrink-0 rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
               Submitted
             </span>
           ) : (
-            <span className="rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
+            <span className="shrink-0 rounded-full border border-[var(--primary)] bg-[var(--primary-soft)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
               Open
             </span>
           )}
@@ -217,11 +230,12 @@ export function PredictPanel({
       {/* Live Leaderboard Section (Public — rendered before Recent Picks so rankings stay immediately visible) */}
       <section
         aria-label="Match leaderboard"
-        className="rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
+        className="rounded-[16px] border border-[var(--border-default)] bg-[var(--bg-card)] p-4 shadow-[var(--shadow-card)]"
       >
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold tracking-wider text-[var(--text-secondary)] uppercase">
-            Leaderboard
+          <h3 className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wider text-[var(--text-secondary)] uppercase">
+            <TrophyIcon className="h-3.5 w-3.5 text-[var(--primary)]" />
+            <span>Leaderboard</span>
           </h3>
           <span className="text-xs font-semibold text-[var(--text-secondary)]">
             Pts

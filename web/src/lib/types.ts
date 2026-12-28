@@ -79,6 +79,11 @@ export interface MatchDetail {
   bowlingTeam: string;
   score: BallScore;
   openOver: OpenOver;
+  striker?: string;
+  nonStriker?: string;
+  bowler?: string;
+  extras?: number;
+  target?: number | null;
 }
 
 export interface PublicUser {

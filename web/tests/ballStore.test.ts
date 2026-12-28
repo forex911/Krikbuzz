@@ -1,14 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  advanceExtrasFromBall,
   attachCommentaryToMap,
   buildLiveAnnouncement,
   computeInitialSince,
   computeResumeReplayPlan,
+  deriveCreaseAfterBall,
   MAX_BALLS_IN_MEMORY,
   mergeBallIntoMap,
   toBallsNewestFirst,
+  updateCreaseFromMatch,
+  updateExtrasFromMatch,
 } from '@/lib/ballStore';
-import { getThisOverBalls } from '@/lib/format';
+import {
+  countThisOverLegalBalls,
+  getThisOverBalls,
+  getThisOverRuns,
+} from '@/lib/format';
 import type { BallMessage } from '@/lib/types';
 import {
   buildMatchWsUrl,
@@ -272,6 +280,116 @@ describe('ballStore and WebSocket reconnect helpers', () => {
       expect(sockets[2]?.url).toContain('since=4052');
 
       controller.close();
+    });
+  });
+
+  describe('live striker, non-striker, extras, and this-over calculations', () => {
+    it('rotates striker on odd runs and swaps again at legal over completion while ignoring stale replay seqs', () => {
+      const initial = updateCreaseFromMatch(null, {
+        lastSeq: 10,
+        currentInnings: 1,
+        striker: 'R. Sharma',
+        nonStriker: 'S. Gill',
+        bowler: 'M. Starc',
+      });
+      expect(initial).toEqual({
+        striker: 'R. Sharma',
+        nonStriker: 'S. Gill',
+        bowler: 'M. Starc',
+        innings: 1,
+        seq: 10,
+      });
+
+      // Replayed older ball must not overwrite newer crease state
+      const afterReplay = deriveCreaseAfterBall(
+        initial,
+        makeBall(9, { batter: 'V. Kohli', runs: 4 }),
+      );
+      expect(afterReplay).toEqual(initial);
+
+      // Odd run (ball 1.5 -> 0.5): batters cross
+      const afterOddRun = deriveCreaseAfterBall(
+        initial,
+        makeBall(11, {
+          over: 2,
+          ball: 5,
+          batter: 'R. Sharma',
+          bowler: 'P. Cummins',
+          runs: 1,
+          score: { runs: 45, wickets: 0, overs: '1.5', runRate: 24.5 },
+        }),
+      );
+      expect(afterOddRun.striker).toBe('S. Gill');
+      expect(afterOddRun.nonStriker).toBe('R. Sharma');
+
+      // Over-ending odd run (ball 1.6 -> 2.0): cross on run (1) then end-of-over swap puts original batter back on strike!
+      const afterOverEndOdd = deriveCreaseAfterBall(
+        afterOddRun,
+        makeBall(12, {
+          over: 2,
+          ball: 6,
+          batter: 'S. Gill',
+          bowler: 'P. Cummins',
+          runs: 1,
+          score: { runs: 46, wickets: 0, overs: '2.0', runRate: 23.0 },
+        }),
+      );
+      expect(afterOverEndOdd.striker).toBe('S. Gill');
+      expect(afterOverEndOdd.nonStriker).toBe('R. Sharma');
+
+      // Wide +1 overthrows swaps batters (crossedRuns = extras - 1 = 1)
+      const afterWideTwo = deriveCreaseAfterBall(
+        afterOverEndOdd,
+        makeBall(13, {
+          over: 3,
+          ball: 1,
+          batter: 'S. Gill',
+          bowler: 'M. Starc',
+          runs: 2,
+          extras: 2,
+          extraType: 'wide',
+          score: { runs: 48, wickets: 0, overs: '2.0', runRate: 24.0 },
+        }),
+      );
+      expect(afterWideTwo.striker).toBe('R. Sharma');
+      expect(afterWideTwo.nonStriker).toBe('S. Gill');
+    });
+
+    it('tracks live innings extras incrementally and computes this-over runs & legal ball count', () => {
+      let extras = updateExtrasFromMatch(null, {
+        lastSeq: 5,
+        currentInnings: 1,
+        extras: 3,
+      });
+      // Stale ball ignored
+      extras = advanceExtrasFromBall(
+        extras,
+        makeBall(5, { innings: 1, extras: 1, extraType: 'wide' }),
+      );
+      expect(extras.extras).toBe(3);
+
+      // Next innings 1 no-ball adds 1 extra
+      extras = advanceExtrasFromBall(
+        extras,
+        makeBall(6, { innings: 1, runs: 5, extras: 1, extraType: 'noball' }),
+      );
+      expect(extras.extras).toBe(4);
+
+      // Innings 2 starts fresh extras count
+      extras = advanceExtrasFromBall(
+        extras,
+        makeBall(7, { innings: 2, runs: 2, extras: 2, extraType: 'wide' }),
+      );
+      expect(extras.innings).toBe(2);
+      expect(extras.extras).toBe(2);
+
+      const overBalls = [
+        makeBall(1, { over: 1, ball: 1, runs: 1, extras: 1, extraType: 'wide' }),
+        makeBall(2, { over: 1, ball: 1, runs: 4 }),
+        makeBall(3, { over: 1, ball: 2, runs: 6 }),
+      ];
+      expect(getThisOverRuns(overBalls)).toBe(11);
+      expect(countThisOverLegalBalls(overBalls)).toBe(2);
     });
   });
 });

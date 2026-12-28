@@ -26,6 +26,11 @@ export const SAMPLE_MATCH: MatchDetail = {
     innings: 1,
     overNo: 8,
   },
+  striker: 'S. Yadav',
+  nonStriker: 'H. Pandya',
+  bowler: 'P. Cummins',
+  extras: 4,
+  target: null,
 };
 
 // Ordered newest-first for the feed; includes all 7 chip variants (dot, 1-3, 4, 6, W, wd, nb).

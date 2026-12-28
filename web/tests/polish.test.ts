@@ -59,6 +59,11 @@ describe('Bright sports design tokens, WCAG AA contrast, reduced motion, and met
     expect(css).toContain('--boundary-ink: #FFFFFF');
     expect(css).toContain('--extra-bg: #FDE68A');
     expect(css).toContain('--extra-text: #78350F');
+    expect(css).toContain('--bg-nav: #0F172A');
+    expect(css).toContain('--hero-bg: #0A1628');
+    expect(css).toContain('--accent-lime: #A3E635');
+    expect(css).toContain('--live-pill-bg: #DC2626');
+    expect(css).toContain('--points-pill-bg: #F3E8FF');
 
     // All UI components must use semantic CSS tokens only, with no hard-coded hex colors.
     const componentFiles = [
@@ -93,6 +98,14 @@ describe('Bright sports design tokens, WCAG AA contrast, reduced motion, and met
       ['wide/no-ball text on extra bg', '#78350F', '#FDE68A'],
       ['live status text on live bg', '#047857', '#ECFDF5'],
       ['warn status text on warn bg', '#78350F', '#FFFBEB'],
+      ['nav primary text on dark nav', '#F8FAFC', '#0F172A'],
+      ['nav secondary text on dark nav', '#CBD5E1', '#0F172A'],
+      ['hero primary ink on dark stadium', '#FFFFFF', '#0A1628'],
+      ['hero muted text on dark stadium', '#CBD5E1', '#0A1628'],
+      ['electric lime accent on stadium', '#A3E635', '#0A1628'],
+      ['dark ink on electric lime button', '#0F172A', '#A3E635'],
+      ['white ink on broadcast live pill', '#FFFFFF', '#DC2626'],
+      ['purple points pill ink on soft tint', '#6D28D9', '#F3E8FF'],
     ];
 
     for (const [label, fg, bg] of pairs) {
@@ -259,6 +272,9 @@ describe('UI state coverage and Ask refusal card visibility', () => {
         ballsNewestFirst: [],
         status: 'live',
         isLoading: false,
+        strikerName: 'R. Sharma',
+        nonStrikerName: 'S. Gill',
+        extrasCount: 2,
         user: null,
         onOpenAuth: () => {},
         onLogout: () => {},
@@ -267,14 +283,21 @@ describe('UI state coverage and Ask refusal card visibility', () => {
     expect(headerSignedOutHtml).toContain('<h1');
     expect(headerSignedOutHtml).toContain('data-testid="header-auth-button"');
     expect(headerSignedOutHtml).toContain('>Sign in<');
+    expect(headerSignedOutHtml).toContain('data-testid="striker-name"');
+    expect(headerSignedOutHtml).toContain('R. Sharma');
+    expect(headerSignedOutHtml).toContain('data-testid="non-striker-name"');
+    expect(headerSignedOutHtml).toContain('S. Gill');
+    expect(headerSignedOutHtml).toContain('Extras');
     expect(headerSignedOutHtml).toContain('/brand/krikbuzz-icon.webp');
     expect(headerSignedOutHtml).toContain('/brand/krikbuzz-wordmark.webp');
+    expect(headerSignedOutHtml).toContain('/brand/stadium-hero.webp');
 
     const brandDir = path.resolve(process.cwd(), 'public/brand');
     expect(fs.existsSync(path.join(brandDir, 'krikbuzz-icon.webp'))).toBe(true);
     expect(fs.existsSync(path.join(brandDir, 'krikbuzz-wordmark.webp'))).toBe(
       true,
     );
+    expect(fs.existsSync(path.join(brandDir, 'stadium-hero.webp'))).toBe(true);
 
     const headerSignedInHtml = renderToStaticMarkup(
       createElement(Scoreboard, {

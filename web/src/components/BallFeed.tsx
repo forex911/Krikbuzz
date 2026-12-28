@@ -1,7 +1,12 @@
 import { formatCricketBallNotation, formatFeedCommentary } from '@/lib/format';
 import type { BallMessage, ConnectionStatus } from '@/lib/types';
 import { BallChip } from './BallChip';
-import { AlertCircleIcon, ArrowUpIcon, RefreshIcon } from './Icons';
+import {
+  AlertCircleIcon,
+  ArrowUpIcon,
+  AudioWaveIcon,
+  RefreshIcon,
+} from './Icons';
 
 interface BallFeedProps {
   balls: readonly BallMessage[];
@@ -64,7 +69,7 @@ export function BallFeed({
       )}
 
       {pendingNewCount > 0 && (
-        <div className="sticky top-[184px] z-20 flex justify-center lg:top-2">
+        <div className="sticky top-16 z-20 flex justify-center lg:top-2">
           <button
             type="button"
             onClick={onJumpToLatest}
@@ -77,15 +82,6 @@ export function BallFeed({
           </button>
         </div>
       )}
-
-      <div className="flex items-center justify-between px-0.5">
-        <h2 className="text-xs font-bold tracking-wider text-[var(--text-secondary)] uppercase">
-          Ball Feed
-        </h2>
-        <span className="tabular-score text-xs font-semibold text-[var(--text-secondary)]">
-          {totalInMemory > 0 ? `${totalInMemory} recent` : ''}
-        </span>
-      </div>
 
       {isLoading ? (
         <div
@@ -133,47 +129,76 @@ export function BallFeed({
           </p>
         </div>
       ) : (
-        <ol
-          data-testid="ball-feed-list"
-          className="divide-y divide-[var(--border-default)] overflow-hidden rounded-[12px] border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
-        >
-          {balls.map((ball, index) => {
-            const notation = formatCricketBallNotation(ball.over, ball.ball);
-            const isSix = ball.runs === 6 && ball.extraType === null;
-            const isFour = ball.runs === 4 && ball.extraType === null;
-            const rowMarker = ball.wicket
-              ? 'border-l-4 border-l-[var(--wicket)]'
-              : isSix
-                ? 'border-l-4 border-l-[var(--six)]'
-                : isFour
-                  ? 'border-l-4 border-l-[var(--four)]'
-                  : 'border-l-4 border-l-transparent';
-
-            return (
-              <li
-                key={ball.seq}
-                data-seq={ball.seq}
-                className={`bg-[var(--bg-card)] p-4 ${rowMarker}`}
+        <div className="overflow-hidden rounded-[16px] border border-[var(--border-default)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--border-default)] px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--primary-soft)] text-[var(--primary)]"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span className="tabular-score shrink-0 text-xs font-bold text-[var(--text-secondary)]">
-                      {notation}
-                    </span>
-                    <BallChip ball={ball} size="feed" animate={index === 0} />
-                  </div>
-                  <span className="tabular-score shrink-0 text-xs font-semibold text-[var(--text-secondary)]">
-                    {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
-                  </span>
-                </div>
+                <AudioWaveIcon className="h-4 w-4" />
+              </span>
+              <div className="flex min-w-0 items-baseline gap-2">
+                <h2 className="text-[15px] font-bold text-[var(--text-primary)]">
+                  AI commentary
+                </h2>
+                <span className="hidden text-xs font-medium text-[var(--text-secondary)] sm:inline">
+                  Ball by ball
+                </span>
+              </div>
+            </div>
+            {totalInMemory > 0 && (
+              <span className="tabular-score rounded-full bg-[var(--bg-muted)] px-2.5 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+                {totalInMemory} recent
+              </span>
+            )}
+          </div>
 
-                <p className="mt-2 min-h-[2.75rem] text-[15px] leading-snug text-[var(--text-primary)]">
-                  {formatFeedCommentary(ball)}
-                </p>
-              </li>
-            );
-          })}
-        </ol>
+          <ol
+            data-testid="ball-feed-list"
+            className="divide-y divide-[var(--border-default)]"
+          >
+            {balls.map((ball, index) => {
+              const notation = formatCricketBallNotation(ball.over, ball.ball);
+              const isSix = ball.runs === 6 && ball.extraType === null;
+              const isFour = ball.runs === 4 && ball.extraType === null;
+              const rowMarker = ball.wicket
+                ? 'border-l-4 border-l-[var(--wicket)]'
+                : isSix
+                  ? 'border-l-4 border-l-[var(--six)]'
+                  : isFour
+                    ? 'border-l-4 border-l-[var(--four)]'
+                    : 'border-l-4 border-l-transparent';
+
+              return (
+                <li
+                  key={ball.seq}
+                  data-seq={ball.seq}
+                  className={`bg-[var(--bg-card)] px-4 py-3.5 ${rowMarker}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="tabular-score shrink-0 text-xs font-bold text-[var(--text-secondary)]">
+                        {notation}
+                      </span>
+                      <BallChip ball={ball} size="feed" animate={index === 0} />
+                      <span className="tabular-score text-xs font-medium text-[var(--text-secondary)]">
+                        #{ball.seq}
+                      </span>
+                    </div>
+                    <span className="tabular-score shrink-0 text-xs font-bold text-[var(--text-primary)]">
+                      {ball.score.runs}/{ball.score.wickets} ({ball.score.overs})
+                    </span>
+                  </div>
+
+                  <p className="mt-2 min-h-[2.75rem] text-[15px] leading-snug text-[var(--text-primary)]">
+                    {formatFeedCommentary(ball)}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       )}
     </section>
   );

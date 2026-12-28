@@ -44,7 +44,7 @@ export function BallChip({
       <span
         aria-label={info.ariaLabel}
         title={info.badgeText}
-        className={`tabular-score inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg border px-2 text-xs font-semibold ${KIND_CLASSES[info.kind]} ${animClass}`}
+        className={`tabular-score inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full border px-1.5 text-xs font-bold min-[360px]:h-8 min-[360px]:min-w-8 min-[360px]:px-2 ${KIND_CLASSES[info.kind]} ${animClass}`}
       >
         {info.shortLabel}
       </span>
@@ -54,7 +54,7 @@ export function BallChip({
   return (
     <span
       aria-label={info.ariaLabel}
-      className={`tabular-score inline-flex h-7 shrink-0 items-center rounded-lg border px-2.5 text-xs font-bold tracking-wide uppercase ${KIND_CLASSES[info.kind]} ${animClass}`}
+      className={`tabular-score inline-flex h-7 shrink-0 items-center rounded-full border px-2.5 text-xs font-bold tracking-wide uppercase ${KIND_CLASSES[info.kind]} ${animClass}`}
     >
       {formatFeedChipLabel(ball)}
     </span>
